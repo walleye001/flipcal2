@@ -397,4 +397,4 @@ Optional support helps keep flipcal2 maintained. Testing and contributions are a
 
 ---
 
-Maintained by [walleye001](https://github.com/walleye001) &middot; Based on [jevdemon's original app](https://github.com/jevdemon/flip2calendar) &middot; [MIT license](LICENSE)
+Maintained by <img src="app/src/main/res/drawable-nodpi/walleye.png" alt="Walleye fish" width="40" height="20"> [walleye001](https://github.com/walleye001) &middot; Based on [jevdemon's original app](https://github.com/jevdemon/flip2calendar) &middot; [MIT license](LICENSE)
