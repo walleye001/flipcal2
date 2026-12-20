@@ -3,19 +3,19 @@ plugins {
 }
 
 android {
-    namespace = "com.evdeman.flip2calendar"
+    namespace = "com.walleye001.flipcal2"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.evdeman.flip2calendar"
+        applicationId = "com.walleye001.flipcal2"
         minSdk = 29
         targetSdk = 36
-        versionCode = 28
-        versionName = "2.1.0-beta.1"
+        versionCode = 29
+        versionName = "2.1.0-beta.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"\"")
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"\"")
-        buildConfigField("String", "FORK_RELEASE_TAG", "\"v2.1.0-beta.1\"")
+        buildConfigField("String", "FORK_RELEASE_TAG", "\"v2.1.0-beta.2\"")
     }
 
     buildFeatures {

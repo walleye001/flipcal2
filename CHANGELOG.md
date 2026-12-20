@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.0-beta.2 - 2026-12-20
+
+### Independent app identity
+
+- Change the Android application ID and code namespace to `com.walleye001.flipcal2`, including test packages and source layout.
+- This installs separately from beta.1 and older releases. Export/import device events and reconnect accounts/feeds; existing app-private data does not migrate automatically. Keep the old installation until the new one is verified.
+- Preserve all historical tags, releases, and signed APKs in the standalone `walleye001/flipcal2` repository.
+- Keep stable/beta update checks and installed-version changelogs pointed at that repository. Reject downloaded APKs that do not match the installed app's package.
+- Use MPL-2.0 for ongoing development, preserving original MIT notices and previous MIT grants. Bundle the current license and attribution notices in new APKs.
+- Validation: 247 unit tests passed; four optional preview tests were skipped. Debug and instrumentation APK builds, the signed non-debuggable release build, and release vital lint passed. No device was connected for real-account or on-device checks.
+
 ## 2.1.0-beta.1 - 2026-12-19
 
 Prerelease compared with **v2.0.0**. iCloud remains experimental; keep another copy of important calendars.

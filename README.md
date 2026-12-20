@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/walleye001/flipcal2/releases/latest"><strong>Download stable</strong></a>
   &nbsp;&middot;&nbsp;
-  <a href="https://github.com/walleye001/flipcal2/releases/tag/v2.1.0-beta.1"><strong>Try v2.1 beta</strong></a>
+  <a href="https://github.com/walleye001/flipcal2/releases/tag/v2.1.0-beta.2"><strong>Try v2.1 beta</strong></a>
   &nbsp;&middot;&nbsp;
   <a href="#calendar-sources">Find your calendar</a>
   &nbsp;&middot;&nbsp;
@@ -42,7 +42,9 @@
 2. **Start without an account.** Open flipcal2, choose **+New**, and save an event in a device calendar.
 3. **Make it yours.** Choose a view and theme under **Settings > View**, then add the calendars you want to follow.
 
-Update an existing installation rather than uninstalling it. **Export important device events before uninstalling or clearing app data.**
+**Switching from beta.1 or an older release?** Beta.2 starts the independent app identity, `com.walleye001.flipcal2`, and installs separately from the original `com.evdeman.flip2calendar`. Export important device events from the old app, import them into the new app, reconnect accounts/feeds, and restore your preferences. Keep the old app until you verify the transfer. If Google sign-in offers an app chooser, select the new installation.
+
+Later releases with the same app identity can update in place. **Export important device events before uninstalling or clearing app data.**
 
 <details>
 <summary>Installation help and device requirements</summary>
@@ -56,7 +58,7 @@ Update an existing installation rather than uninstalling it. **Export important 
 With USB debugging enabled, you can install using ADB:
 
 ```powershell
-adb install -r flipcal2-v2.1.0-beta.1.apk
+adb install -r flipcal2-v2.1.0-beta.2.apk
 ```
 
 Use your downloaded APK's actual filename. An APK with a different signing certificate cannot update the existing app; do not uninstall to work around this without exporting local events first.
@@ -346,7 +348,7 @@ On macOS/Linux, replace `Set-Location` with `cd`, use `./gradlew`, and use `/` i
 
 ### Code layout
 
-Kotlin sources live under [`app/src/main/java/com/evdeman/flip2calendar/`](app/src/main/java/com/evdeman/flip2calendar/).
+Kotlin sources live under [`app/src/main/java/com/walleye001/flipcal2/`](app/src/main/java/com/walleye001/flipcal2/). The Android namespace and application ID are `com.walleye001.flipcal2`.
 
 | Area | Entry points | Responsibility |
 | --- | --- | --- |
@@ -365,13 +367,15 @@ Kotlin sources live under [`app/src/main/java/com/evdeman/flip2calendar/`](app/s
 
 Public builds embed no Google OAuth client values. Never commit credentials, account exports, private calendar URLs, or signing keys.
 
-The published beta is non-debuggable and uses the existing locally held signing certificate for compatibility with v2.0.0. Maintainers can opt into that configuration with:
+The published beta is non-debuggable and retains the existing locally held signing certificate. Maintainers can opt into that configuration with:
 
 ```powershell
 .\gradlew.bat :app:assembleRelease -PsignBetaWithExistingKey
 ```
 
 Unsigned release builds remain the default. This beta compatibility flag is not a production signing-key-management solution.
+
+Beta.2 and later use the new application ID, so the signing certificate alone does not make them in-place updates of older releases. Stable/beta update checks and installed-version changelogs use this standalone repository. Downloaded updates must match the installed app's package before installation is offered.
 
 Regenerate the fictional-data app previews with:
 
