@@ -19,7 +19,7 @@ import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
-class GoogleCalendarTest {
+class GoogleCalendarTest : GoogleCredentialTestSupport() {
     private val context = RuntimeEnvironment.getApplication()
 
     @Test
@@ -88,7 +88,7 @@ class GoogleCalendarTest {
         assertTrue(result.failures.isEmpty())
         assertEquals(1, events.size)
         assertEquals("event", events.single().eventId)
-        assertEquals("new", prefs.getString(MainActivity.KEY_ACCESS_TOKEN, null))
+        assertEquals("new", GoogleCredentialStore.get(context, MainActivity.KEY_ACCESS_TOKEN))
         assertFalse(paths.any { it.contains("/disabled/events") })
         assertEquals(events, repository.cached(start, end))
         GoogleSettings.setCalendarEnabled(context, "enabled", false)

@@ -22,7 +22,7 @@ import org.robolectric.shadows.ShadowToast
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 @LooperMode(LooperMode.Mode.PAUSED)
-class GoogleExportFlowTest {
+class GoogleExportFlowTest : GoogleCredentialTestSupport() {
     @Test
     fun unifiedGoogleToDeviceTransferPreservesTimingAndUsesConditionalDeletion() {
         googleToDevice(delete = true, changed = false)

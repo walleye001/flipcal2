@@ -66,6 +66,15 @@ class OptionsActivity : AppCompatActivity() {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
+    private val guideLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            updateResult()
+            if (result.data?.getBooleanExtra(CalendarSettings.KEY_THEME, false) == true) recreate()
+        }
+    }
+
     private var daysAhead = DEFAULT_DAYS_AHEAD
     private var historyDays = CalendarSettings.DEFAULT_HISTORY_DAYS
 
@@ -97,6 +106,7 @@ class OptionsActivity : AppCompatActivity() {
             finish()
         }
         findViewById<Button>(R.id.btnViewSettings).setOnClickListener { showPage(R.id.settingsView, "View") }
+        findViewById<Button>(R.id.btnViewPreferences).setOnClickListener { showPage(R.id.settingsPreferences, "Preferences") }
         findViewById<Button>(R.id.btnAgendaSettings).setOnClickListener { showPage(R.id.settingsAgenda, "Agenda view") }
         findViewById<Button>(R.id.btnGoogleView).setOnClickListener { showPage(R.id.settingsGoogleView, "Google Calendar") }
         findViewById<Button>(R.id.btnIcalView).setOnClickListener { showPage(R.id.settingsIcalView, "iCal feeds") }
@@ -117,12 +127,15 @@ class OptionsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnWriteIcal).setOnClickListener { showPage(R.id.settingsWriteIcal, "iCal workaround") }
         findViewById<Button>(R.id.btnAbout).setOnClickListener { showPage(R.id.settingsAbout, "About") }
         findViewById<Button>(R.id.btnCalendarHelp).setOnClickListener {
-            val topics = arrayOf("Accounts & calendars", "Editing & transfers", "Sync & diagnostics")
+            val topics = arrayOf("Accounts & calendars", "Editing & transfers", "Sync & diagnostics", "Setup guide")
             androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Calendar help")
                 .setItems(topics) { _, index ->
-                    val text = listOf(R.string.calendar_account_help, R.string.calendar_edit_help, R.string.calendar_sync_help)[index]
-                    androidx.appcompat.app.AlertDialog.Builder(this).setTitle(topics[index])
-                        .setMessage(text).setPositiveButton("Close", null).create().showWithDpadFocusHighlight()
+                    if (index == 3) guideLauncher.launch(Intent(this, OnboardingActivity::class.java))
+                    else {
+                        val text = listOf(R.string.calendar_account_help, R.string.calendar_edit_help, R.string.calendar_sync_help)[index]
+                        androidx.appcompat.app.AlertDialog.Builder(this).setTitle(topics[index])
+                            .setMessage(text).setPositiveButton("Close", null).create().showWithDpadFocusHighlight()
+                    }
                 }.setNegativeButton("Close", null).create().showWithDpadFocusHighlight()
         }
         findViewById<Button>(R.id.btnImportFile).setOnClickListener { importer.file() }
@@ -145,14 +158,12 @@ class OptionsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnInstalledChangelog).setOnClickListener { showInstalledChangelog() }
         val history = findViewById<TextView>(R.id.tvHistoryCount)
         val sync = findViewById<Spinner>(R.id.spinnerSync)
-        val theme = findViewById<Spinner>(R.id.spinnerTheme)
         fun setChoices(spinner: Spinner, values: List<String>) {
             spinner.adapter = ArrayAdapter(this, R.layout.spinner_item, values).apply {
                 setDropDownViewResource(R.layout.spinner_item)
             }
         }
         setChoices(sync, listOf("Off", "15 minutes", "1 hour", "6 hours", "12 hours", "24 hours"))
-        setChoices(theme, CalendarSettings.themeNames)
         findViewById<Button>(R.id.btnFeedAlerts).setOnClickListener { chooseFeedAlerts() }
         findViewById<Button>(R.id.btnSystemNotifications).setOnClickListener {
             val intent = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -170,14 +181,12 @@ class OptionsActivity : AppCompatActivity() {
         if (CalendarSettings.themeIndex(this) != initialTheme) updateResult()
         switchHolidays.isChecked = prefs.getBoolean(KEY_SHOW_HOLIDAYS, false)
         switchHideFuture.isChecked = prefs.getBoolean(KEY_HIDE_FUTURE, false)
-        val defaultAgenda = findViewById<Switch>(R.id.switchDefaultAgenda)
         val googleEvents = findViewById<Switch>(R.id.switchGoogleEvents)
         val icalEvents = findViewById<Switch>(R.id.switchIcalEvents)
         val iCloudEvents = findViewById<Switch>(R.id.switchICloudEvents)
         val iCloudDiagnostics = findViewById<Switch>(R.id.switchICloudDiagnostics)
         val iCloudAlerts = findViewById<Switch>(R.id.switchICloudAlerts)
         val googleEnabled = findViewById<Switch>(R.id.switchGoogleEnabled)
-        defaultAgenda.isChecked = prefs.getBoolean(CalendarSettings.KEY_DEFAULT_AGENDA, false)
         googleEvents.isChecked = prefs.getBoolean(CalendarSettings.KEY_SHOW_GOOGLE_EVENTS, true)
         icalEvents.isChecked = prefs.getBoolean(CalendarSettings.KEY_SHOW_ICAL_EVENTS, true)
         iCloudEvents.isChecked = prefs.getBoolean(CalendarSettings.KEY_SHOW_ICLOUD_EVENTS, true)
@@ -192,17 +201,13 @@ class OptionsActivity : AppCompatActivity() {
         if (syncIndex < 0) {
             Toast.makeText(this, "Invalid saved sync interval; select a new one", Toast.LENGTH_LONG).show()
         } else sync.setSelection(syncIndex)
-        theme.setSelection(CalendarSettings.themeIndex(this))
+        CalendarSettings.bindViewPreferences(this) { updateResult() }
         switchHolidays.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean(KEY_SHOW_HOLIDAYS, checked).apply()
             updateResult()
         }
         switchHideFuture.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean(KEY_HIDE_FUTURE, checked).apply()
-            updateResult()
-        }
-        defaultAgenda.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean(CalendarSettings.KEY_DEFAULT_AGENDA, checked).apply()
             updateResult()
         }
         googleEvents.setOnCheckedChangeListener { _, checked ->
@@ -271,16 +276,6 @@ class OptionsActivity : AppCompatActivity() {
             }
             override fun onNothingSelected(parent: AdapterView<*>) = Unit
         }
-        theme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
-                if (position != CalendarSettings.themeIndex(this@OptionsActivity)) {
-                    prefs.edit().putInt(CalendarSettings.KEY_THEME, position).apply()
-                    updateResult()
-                    recreate()
-                }
-            }
-            override fun onNothingSelected(parent: AdapterView<*>) = Unit
-        }
 
         btnDaysDown.setOnClickListener {
             if (daysAhead > 1) {
@@ -316,6 +311,7 @@ class OptionsActivity : AppCompatActivity() {
         savedInstanceState?.getInt("settingsPage")?.let { page ->
             val title = when (page) {
                 R.id.settingsView -> "View"
+                R.id.settingsPreferences -> "Preferences"
                 R.id.settingsAgenda -> "Agenda view"
                 R.id.settingsGoogleView -> "Google Calendar"
                 R.id.settingsIcalView -> "iCal feeds"
@@ -361,7 +357,7 @@ class OptionsActivity : AppCompatActivity() {
 
     private fun showPage(id: Int, title: String) {
         currentPage = id
-        listOf(R.id.settingsHome, R.id.settingsView, R.id.settingsAgenda, R.id.settingsGoogleView, R.id.settingsIcalView, R.id.settingsICloudView, R.id.settingsDeviceView,
+        listOf(R.id.settingsHome, R.id.settingsView, R.id.settingsPreferences, R.id.settingsAgenda, R.id.settingsGoogleView, R.id.settingsIcalView, R.id.settingsICloudView, R.id.settingsDeviceView,
             R.id.settingsFeeds, R.id.settingsNotifications, R.id.settingsAccounts, R.id.settingsConnections, R.id.settingsUpdates,
             R.id.settingsImportExport, R.id.settingsWriteIcal, R.id.settingsAbout).forEach {
             findViewById<View>(it).visibility = if (it == id) View.VISIBLE else View.GONE
@@ -375,7 +371,8 @@ class OptionsActivity : AppCompatActivity() {
     private fun goBack() {
         when (currentPage) {
             R.id.settingsHome -> finish()
-            R.id.settingsAgenda, R.id.settingsGoogleView, R.id.settingsIcalView, R.id.settingsICloudView, R.id.settingsDeviceView -> showPage(R.id.settingsView, "View")
+            R.id.settingsAgenda -> showPage(R.id.settingsPreferences, "Preferences")
+            R.id.settingsPreferences, R.id.settingsGoogleView, R.id.settingsIcalView, R.id.settingsICloudView, R.id.settingsDeviceView -> showPage(R.id.settingsView, "View")
             R.id.settingsConnections -> showPage(R.id.settingsAccounts, "Accounts")
             R.id.settingsNotifications, R.id.settingsImportExport -> showPage(R.id.settingsFeeds, "Calendars")
             R.id.settingsWriteIcal -> showPage(R.id.settingsImportExport, "Import / Export")

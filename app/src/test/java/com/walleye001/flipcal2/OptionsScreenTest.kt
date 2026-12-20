@@ -37,6 +37,41 @@ import java.io.File
 @Config(sdk = [29], qualifiers = "w240dp-h320dp")
 class OptionsScreenTest {
     @Test
+    fun everyDefaultViewStartsWithTheExpectedVisiblePanels() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        for (view in CalendarView.values()) {
+            prefs.edit().clear().putInt(CalendarSettings.KEY_DEFAULT_VIEW, view.ordinal).commit()
+            val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+            val activity = controller.get()
+            assertEquals(if (view == CalendarView.MONTH) View.VISIBLE else View.GONE,
+                activity.findViewById<View>(R.id.monthPanel).visibility)
+            assertEquals(if (view == CalendarView.WEEK) View.VISIBLE else View.GONE,
+                activity.findViewById<View>(R.id.weekStrip).visibility)
+            assertEquals(if (view == CalendarView.DAY || view == CalendarView.WEEK) View.VISIBLE else View.GONE,
+                activity.findViewById<View>(R.id.dayPanel).visibility)
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun legacyAgendaDefaultIsPreservedUntilAViewIsChosenInPreferences() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().clear().putBoolean(CalendarSettings.KEY_DEFAULT_AGENDA, true).commit()
+        val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
+        val activity = controller.get()
+        activity.findViewById<Button>(R.id.btnViewSettings).performClick()
+        activity.findViewById<Button>(R.id.btnViewPreferences).performClick()
+        assertEquals(CalendarView.AGENDA.ordinal, activity.findViewById<Spinner>(R.id.spinnerDefaultView).selectedItemPosition)
+        activity.findViewById<Spinner>(R.id.spinnerDefaultView).setSelection(CalendarView.WEEK.ordinal)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(CalendarView.WEEK, CalendarSettings.defaultView(context))
+        assertEquals(false, prefs.contains(CalendarSettings.KEY_DEFAULT_AGENDA))
+        controller.pause().stop().destroy()
+    }
+
+    @Test
     fun compactAboutFitsSmallScreenAndOffersDetailedHelp() {
         val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
         val activity = controller.get()
@@ -49,7 +84,7 @@ class OptionsScreenTest {
         assertTrue(activity.findViewById<View>(R.id.settingsAbout).height <= (240 * density).toInt())
         activity.findViewById<Button>(R.id.btnCalendarHelp).performClick()
         val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog() as AlertDialog
-        assertEquals(3, dialog.listView.adapter.count)
+        assertEquals(4, dialog.listView.adapter.count)
         controller.pause().stop().destroy()
     }
 
@@ -149,10 +184,13 @@ class OptionsScreenTest {
         val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
         val activity = controller.get()
         activity.findViewById<Button>(R.id.btnViewSettings).performClick()
+        activity.findViewById<Button>(R.id.btnViewPreferences).performClick()
+        activity.findViewById<Spinner>(R.id.spinnerDefaultView).setSelection(CalendarView.AGENDA.ordinal)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         activity.findViewById<Button>(R.id.btnAgendaSettings).performClick()
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.btnAgenda).visibility)
-        activity.findViewById<Switch>(R.id.switchDefaultAgenda).isChecked = true
         activity.findViewById<Button>(R.id.btnHistoryDown).performClick()
+        activity.onBackPressedDispatcher.onBackPressed()
         activity.onBackPressedDispatcher.onBackPressed()
         activity.findViewById<Button>(R.id.btnGoogleView).performClick()
         activity.findViewById<Switch>(R.id.switchHolidays).isChecked = true
@@ -160,7 +198,7 @@ class OptionsScreenTest {
         activity.onBackPressedDispatcher.onBackPressed()
         activity.findViewById<Button>(R.id.btnIcalView).performClick()
         activity.findViewById<Switch>(R.id.switchIcalEvents).isChecked = false
-        assertTrue(prefs.getBoolean(CalendarSettings.KEY_DEFAULT_AGENDA, false))
+        assertEquals(CalendarView.AGENDA.ordinal, prefs.getInt(CalendarSettings.KEY_DEFAULT_VIEW, -1))
         assertTrue(prefs.getBoolean(OptionsActivity.KEY_SHOW_HOLIDAYS, false))
         assertEquals(6, prefs.getInt(CalendarSettings.KEY_HISTORY_DAYS, -1))
         assertEquals(false, prefs.getBoolean(CalendarSettings.KEY_SHOW_GOOGLE_EVENTS, true))
@@ -205,7 +243,7 @@ class OptionsScreenTest {
             }
         }
         activity.findViewById<Button>(R.id.btnViewSettings).performClick()
-        checkRows(R.id.btnAgendaSettings, R.id.btnGoogleView, R.id.btnIcalView, R.id.btnICloudView)
+        checkRows(R.id.btnViewPreferences, R.id.btnGoogleView, R.id.btnIcalView, R.id.btnICloudView)
         activity.onBackPressedDispatcher.onBackPressed()
         activity.findViewById<Button>(R.id.btnFeedSettings).performClick()
         checkRows(R.id.btnNotificationSettings)
@@ -379,6 +417,7 @@ class OptionsScreenTest {
         val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
         val activity = controller.get()
         activity.findViewById<Button>(R.id.btnViewSettings).performClick()
+        activity.findViewById<Button>(R.id.btnViewPreferences).performClick()
         val root = activity.findViewById<View>(android.R.id.content)
         val density = activity.resources.displayMetrics.density
         val width = (240 * density).toInt()
@@ -388,11 +427,10 @@ class OptionsScreenTest {
         root.layout(0, 0, width, height)
         val spinner = activity.findViewById<View>(R.id.spinnerTheme)
         val agenda = activity.findViewById<View>(R.id.btnAgendaSettings)
-        val google = activity.findViewById<View>(R.id.btnGoogleView)
-        val ical = activity.findViewById<View>(R.id.btnIcalView)
         assertTrue(agenda.top - spinner.bottom >= 12 * density)
-        assertTrue(google.top - agenda.bottom >= 10 * density)
-        assertTrue(ical.top - google.bottom >= 10 * density)
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.settingsPreferences).visibility)
+        activity.onBackPressedDispatcher.onBackPressed()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.settingsView).visibility)
         controller.pause().stop().destroy()
     }
 
@@ -459,6 +497,7 @@ class OptionsScreenTest {
         val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
         val activity = controller.get()
         activity.findViewById<Button>(R.id.btnViewSettings).performClick()
+        activity.findViewById<Button>(R.id.btnViewPreferences).performClick()
         activity.findViewById<Spinner>(R.id.spinnerTheme).setSelection(2)
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertEquals(2, CalendarSettings.themeIndex(context))
@@ -484,7 +523,8 @@ class OptionsScreenTest {
             assertEquals(toolbar, (options.findViewById<Button>(R.id.btnViewSettings).background as ColorDrawable).color)
             options.findViewById<Button>(R.id.btnViewSettings).performClick()
             val viewPage = options.findViewById<ViewGroup>(R.id.settingsView)
-            assertEquals(R.id.spinnerTheme, viewPage.getChildAt(1).id)
+            assertEquals(R.id.btnViewPreferences, viewPage.getChildAt(0).id)
+            options.findViewById<Button>(R.id.btnViewPreferences).performClick()
             val spinner = options.findViewById<Spinner>(R.id.spinnerTheme)
             assertEquals(toolbar, (spinner.adapter.getView(0, null, spinner).background as ColorDrawable).color)
             val attr = TypedValue()

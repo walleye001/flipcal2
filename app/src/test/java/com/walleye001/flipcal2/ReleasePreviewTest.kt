@@ -29,7 +29,7 @@ import java.time.ZoneId
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w240dp-h320dp-night-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class ReleasePreviewTest {
+class ReleasePreviewTest : GoogleCredentialTestSupport() {
     private lateinit var output: File
     private val day = LocalDate.of(2026, 12, 19)
 

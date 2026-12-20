@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/guideScroll" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="?attr/calendarSurface">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="10dp">
+        <TextView android:id="@+id/tvGuideProgress" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="?attr/calendarTextSecondary" android:textSize="12sp" />
+        <TextView android:id="@+id/tvGuideTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="?attr/calendarTextPrimary" android:textSize="20sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tvGuideText" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:layout_marginBottom="8dp"
+            android:textColor="?attr/calendarTextPrimary" android:textSize="14sp" />
+        <LinearLayout android:id="@+id/guidePreferences" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:visibility="gone">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Default view" android:textColor="?attr/calendarTextPrimary" android:textSize="16sp" />
+            <Spinner android:id="@+id/spinnerDefaultView" android:layout_width="match_parent" android:layout_height="48dp" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Theme" android:textColor="?attr/calendarTextPrimary" android:textSize="16sp" />
+            <Spinner android:id="@+id/spinnerTheme" android:layout_width="match_parent" android:layout_height="48dp" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/guideCalendars" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:visibility="gone">
+            <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnGuideCalendars" style="@style/CalendarMenuRow"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Manage calendars" />
+            <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnGuideAccounts" style="@style/CalendarMenuRow"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Connect an account" />
+        </LinearLayout>
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnGuideNext" style="@style/CalendarMenuRow"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Next" />
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnGuideSkipStep" style="@style/CalendarMenuRow"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Skip this step" />
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnGuideSkipAll" style="@style/CalendarMenuRow"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Skip setup" />
+    </LinearLayout>
+</ScrollView>

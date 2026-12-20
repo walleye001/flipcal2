@@ -179,13 +179,11 @@ class MainActivity : AppCompatActivity() {
         const val DEFAULT_DAYS_AHEAD = 7
 
         fun getClientId(context: android.content.Context): String {
-            val prefs = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
-            return prefs.getString(KEY_CLIENT_ID, "") ?: ""
+            return GoogleCredentialStore.get(context, KEY_CLIENT_ID) ?: ""
         }
 
         fun getClientSecret(context: android.content.Context): String {
-            val prefs = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
-            return prefs.getString(KEY_CLIENT_SECRET, "") ?: ""
+            return GoogleCredentialStore.get(context, KEY_CLIENT_SECRET) ?: ""
         }
     }
 
@@ -205,7 +203,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var monthWeekdays: LinearLayout
     private lateinit var exporter: IcsExportController
     private lateinit var markerColors: CalendarMarkerColors
-    private enum class CalendarView { DAY, WEEK, MONTH, AGENDA }
     private var viewMode = CalendarView.DAY
     private val monthMode get() = viewMode == CalendarView.MONTH
     private var displayedMonth = YearMonth.now()
@@ -268,6 +265,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val onboardingLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            if (result.data?.getBooleanExtra(CalendarSettings.KEY_THEME, false) == true) recreate()
+            else selectView(CalendarSettings.defaultView(this))
+        }
+    }
+
     private var allEvents = mutableListOf<CalendarEvent>()
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
@@ -322,9 +328,19 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tvSelectedDate).setOnClickListener { refreshCalendars() }
         val openAgenda = intent.getBooleanExtra(OptionsActivity.OPEN_AGENDA, false)
         intent.removeExtra(OptionsActivity.OPEN_AGENDA)
-        if (openAgenda || prefs.getBoolean(CalendarSettings.KEY_DEFAULT_AGENDA, false)) {
-            selectView(CalendarView.AGENDA)
-        } else dayPanel.requestFocus()
+        selectView(if (openAgenda) CalendarView.AGENDA else CalendarSettings.defaultView(this), userNavigation = false)
+        if (viewMode == CalendarView.DAY) dayPanel.requestFocus()
+        val firstLaunch = try {
+            OnboardingState.claimFirstLaunch(this)
+        } catch (e: java.io.IOException) {
+            android.util.Log.e("Onboarding", "Could not save first-launch state", e)
+            Toast.makeText(this, "Could not save setup state; guide is available in Settings > About", Toast.LENGTH_LONG).show()
+            false
+        }
+        if (firstLaunch) {
+            onboardingLauncher.launch(Intent(this, OnboardingActivity::class.java))
+            return
+        }
         getSharedPreferences(IcsFeedRepository.PREFS_NAME, Context.MODE_PRIVATE)
             .registerOnSharedPreferenceChangeListener(feedCacheListener)
         getSharedPreferences("google_calendar_cache", Context.MODE_PRIVATE)
@@ -353,7 +369,7 @@ class MainActivity : AppCompatActivity() {
                 exchangeCodeForToken(code)
             }
         } else if (GoogleSettings.enabled(this)) {
-            val accessToken = prefs.getString(KEY_ACCESS_TOKEN, null)
+            val accessToken = GoogleCredentialStore.get(this, KEY_ACCESS_TOKEN)
             if (accessToken == null && storedClientId.isNotEmpty()) {
                 startOAuth()
             } else if (accessToken != null) {
@@ -446,10 +462,8 @@ class MainActivity : AppCompatActivity() {
                 val accessToken = token.getString("access_token")
                 val refreshToken = token.optString("refresh_token")
                 GoogleSettings.ifCurrent(this@MainActivity, generation) {
-                    if (!prefs.edit().putString(KEY_ACCESS_TOKEN, accessToken)
-                            .putString(KEY_REFRESH_TOKEN, refreshToken).commit()) {
-                        throw java.io.IOException("Could not save Google sign-in")
-                    }
+                    GoogleCredentialStore.save(this@MainActivity,
+                        mapOf(KEY_ACCESS_TOKEN to accessToken, KEY_REFRESH_TOKEN to refreshToken))
                 }
                 IcsFeedRefreshService.updateSchedule(this@MainActivity)
                 fetchCalendarEvents()
@@ -590,7 +604,7 @@ class MainActivity : AppCompatActivity() {
         return selectedDay.minusDays(offset.toLong())
     }
 
-    private fun selectView(view: CalendarView) {
+    private fun selectView(view: CalendarView, userNavigation: Boolean = true) {
         viewMode = view
         displayedMonth = YearMonth.from(selectedDay)
         findViewById<View>(R.id.mainTitle).visibility = View.GONE
@@ -611,9 +625,11 @@ class MainActivity : AppCompatActivity() {
             CalendarView.MONTH -> "Today"
             CalendarView.AGENDA -> "Day"
         }, { cycleView() })
-        userNavigated = true
-        lastSelectedEvent = null
-        reloadViewRange()
+        if (userNavigation) {
+            userNavigated = true
+            lastSelectedEvent = null
+            reloadViewRange()
+        } else if (monthMode) updateMonthGrid()
         if (monthMode) monthGrid.requestFocus() else if (view == CalendarView.AGENDA) listView.requestFocus() else dayPanel.requestFocus()
     }
 

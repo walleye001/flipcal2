@@ -13,7 +13,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Welcome to flipcal2"
+            android:text="Google setup"
             android:textColor="?attr/calendarTextPrimary"
             android:textSize="22sp"
             android:textStyle="bold"
@@ -22,25 +22,10 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/calendar_sources_intro"
+            android:text="Optional account setup. Other calendars do not require Google credentials."
             android:textColor="?attr/calendarTextSecondary"
             android:textSize="16sp"
             android:layout_marginBottom="24dp"/>
-
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnRemoteFeeds"
-            style="@style/CalendarMenuRow"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Manage calendars / feeds"
-            android:textColor="?attr/calendarTextPrimary"
-            android:textSize="16sp"
-            android:layout_marginBottom="24dp"/>
-
-        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnSetupAccounts"
-            style="@style/CalendarMenuRow" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="Google / iCloud accounts"
-            android:layout_marginBottom="16dp" />
 
         <TextView
             android:layout_width="match_parent"
@@ -88,7 +73,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Step 2: Enter your credentials"
+            android:text="Your OAuth credentials"
             android:textColor="?attr/calendarTextPrimary"
             android:textSize="16sp"
             android:textStyle="bold"

@@ -607,7 +607,7 @@ class EventEditActivity : AppCompatActivity() {
         }
         val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
         if (!GoogleSettings.enabled(this)) return
-        val accessToken = prefs.getString(MainActivity.KEY_ACCESS_TOKEN, null) ?: return
+        val accessToken = GoogleCredentialStore.get(this, MainActivity.KEY_ACCESS_TOKEN) ?: return
         scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
@@ -781,7 +781,7 @@ class EventEditActivity : AppCompatActivity() {
             saveICloudEvent(selectedCalendar.first, titleText, selectedTag)
             return
         }
-        val accessToken = prefs.getString(MainActivity.KEY_ACCESS_TOKEN, null)
+        val accessToken = GoogleCredentialStore.get(this, MainActivity.KEY_ACCESS_TOKEN)
         if (accessToken == null) {
             Toast.makeText(this, "Google Calendar is not connected", Toast.LENGTH_LONG).show()
             return
@@ -1056,7 +1056,7 @@ class EventEditActivity : AppCompatActivity() {
             return
         }
         val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
-        val accessToken = prefs.getString(MainActivity.KEY_ACCESS_TOKEN, null) ?: return
+        val accessToken = GoogleCredentialStore.get(this, MainActivity.KEY_ACCESS_TOKEN) ?: return
         val calId = if (calendarId.isNotEmpty()) calendarId
         else if (calendars.isNotEmpty()) calendars[spinnerCalendar.selectedItemPosition].first
         else return
@@ -1101,7 +1101,7 @@ class EventEditActivity : AppCompatActivity() {
 
     private fun loadEventReminders(eventId: String, calendarId: String) {
         val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
-        val accessToken = prefs.getString(MainActivity.KEY_ACCESS_TOKEN, null) ?: return
+        val accessToken = GoogleCredentialStore.get(this, MainActivity.KEY_ACCESS_TOKEN) ?: return
         scope.launch {
             try {
                 val reminders = withContext(Dispatchers.IO) {

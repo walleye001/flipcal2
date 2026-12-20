@@ -24,7 +24,7 @@ import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
-class GoogleSignInTest {
+class GoogleSignInTest : GoogleCredentialTestSupport() {
     @Test
     fun credentialsJsonIsValidatedWithoutExposingItsContents() {
         val parsed = parseGoogleCredentials(
@@ -56,10 +56,12 @@ class GoogleSignInTest {
         activity.populateGoogleCredentials(GoogleCredentials("new.apps.googleusercontent.com", "new-secret"))
         assertEquals("new.apps.googleusercontent.com", activity.findViewById<EditText>(R.id.etClientId).text.toString())
         assertEquals("new-secret", activity.findViewById<EditText>(R.id.etClientSecret).text.toString())
-        assertEquals("old.apps.googleusercontent.com", prefs.getString(MainActivity.KEY_CLIENT_ID, null))
-        assertEquals("old-secret", prefs.getString(MainActivity.KEY_CLIENT_SECRET, null))
-        assertEquals("existing-token", prefs.getString(MainActivity.KEY_ACCESS_TOKEN, null))
+        assertEquals("old.apps.googleusercontent.com", MainActivity.getClientId(context))
+        assertEquals("old-secret", MainActivity.getClientSecret(context))
+        assertEquals("existing-token", GoogleCredentialStore.get(context, MainActivity.KEY_ACCESS_TOKEN))
         assertNull(shadowOf(activity).nextStartedActivity)
+        controller.recreate()
+        assertEquals("old-secret", controller.get().findViewById<EditText>(R.id.etClientSecret).text.toString())
         controller.pause().stop().destroy()
     }
 
@@ -126,7 +128,7 @@ class GoogleSignInTest {
             assertNotNull(dialog)
             assertTrue(dialog.isShowing)
             assertTrue(dialog.findViewById<TextView>(android.R.id.message)!!.text.contains("No browser"))
-            assertEquals("test-secret", prefs.getString(MainActivity.KEY_CLIENT_SECRET, null))
+            assertEquals("test-secret", MainActivity.getClientSecret(context))
             assertFalse(main.get().isFinishing)
             main.pause().stop().destroy()
         } finally {

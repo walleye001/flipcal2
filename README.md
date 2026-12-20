@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/walleye001/flipcal2/releases/latest"><strong>Download stable</strong></a>
   &nbsp;&middot;&nbsp;
-  <a href="https://github.com/walleye001/flipcal2/releases/tag/v2.1.0-beta.2"><strong>Try v2.1 beta</strong></a>
+  <a href="https://github.com/walleye001/flipcal2/releases/tag/v2.1.0-beta.3"><strong>Try v2.1 beta</strong></a>
   &nbsp;&middot;&nbsp;
   <a href="#calendar-sources">Find your calendar</a>
   &nbsp;&middot;&nbsp;
@@ -17,7 +17,7 @@
 
 ## More calendar. Less phone.
 
-- **See what matters.** Day, week, month, and agenda views, with all-day events first and appointments in time order.
+- **See what matters.** Choose your default day, week, month, or agenda view, with all-day events first and appointments in time order.
 - **Use the keys you already have.** Navigate with the D-pad, OK, and contextual soft keys. No touchscreen required.
 - **Bring your calendars together.** Follow iCal feeds, connect Google Calendar, add iCloud in the beta, or keep everything local.
 - **Make plans on the go.** Create supported events and set reminders; the beta adds overnight and multi-day editing.
@@ -40,7 +40,9 @@
 
 1. **Download and install** the stable or beta APK above. Android may ask you to allow installation from your browser or file manager.
 2. **Start without an account.** Open flipcal2, choose **+New**, and save an event in a device calendar.
-3. **Make it yours.** Choose a view and theme under **Settings > View**, then add the calendars you want to follow.
+3. **Make it yours.** Choose your default view and theme under **Settings > View > Preferences**, then add the calendars you want to follow.
+
+Beta.3 offers a short setup guide on a fresh installation. Skip the entire guide or individual customization/calendar steps; no account is required. Updates do not reopen it. Run it again under **Settings > About > Help > Setup guide**.
 
 **Switching from beta.1 or an older release?** Beta.2 starts the independent app identity, `com.walleye001.flipcal2`, and installs separately from the original `com.evdeman.flip2calendar`. Export important device events from the old app, import them into the new app, reconnect accounts/feeds, and restore your preferences. Keep the old app until you verify the transfer. If Google sign-in offers an app chooser, select the new installation.
 
@@ -58,7 +60,7 @@ Later releases with the same app identity can update in place. **Export importan
 With USB debugging enabled, you can install using ADB:
 
 ```powershell
-adb install -r flipcal2-v2.1.0-beta.2.apk
+adb install -r flipcal2-v2.1.0-beta.3.apk
 ```
 
 Use your downloaded APK's actual filename. An APK with a different signing certificate cannot update the existing app; do not uninstall to work around this without exporting local events first.
@@ -179,11 +181,11 @@ Soft keys change with the screen. The event editor uses left **Back** and right 
 - **Day:** Open an event for its details.
 - **Week:** Select a date and browse its events.
 - **Month:** Move through the grid and press OK to open a day.
-- **Agenda:** Open **Settings > View > Agenda view**. Configure 0-30 days of history and 1-60 days ahead.
+- **Agenda:** Open **Settings > View > Preferences > Agenda preferences**. Configure 0-30 days of history and 1-60 days ahead.
 
 ### Choose your look
 
-Open **Settings > View > Theme** for 13 palettes, including Dark, Miami, Ember, and high-contrast yellow. [Browse the theme gallery](docs/images/theme-previews-day.png).
+Open **Settings > View > Preferences** to choose the default Day, Week, Month, or Agenda view, hide future events, and select one of 13 themes, including Dark, Miami, Ember, and high-contrast yellow. Your chosen view is used on the next launch; an existing "start in agenda" preference is preserved until you change it. [Browse the theme gallery](docs/images/theme-previews-day.png).
 
 Source visibility is separate from sync: hiding Google, iCal, or iCloud events does not turn off their background work or reminders. Optional source diagnostics are off by default; multiple enabled diagnostics rotate in one compact label.
 
@@ -304,13 +306,15 @@ When reporting a problem, share the sanitized status and steps to reproduce, not
 
 ## Privacy
 
-There is no developer-operated account relay or credential-upload service. Provider authentication uses HTTPS. iCloud credentials are encrypted locally; Google credentials are kept in app-private storage. The beta excludes account preferences and private files from Android backup and device transfer.
+There is no developer-operated account relay or credential-upload service. Provider authentication uses HTTPS. iCloud credentials and, starting in beta.3, Google OAuth credentials/tokens are encrypted locally with device-generated Android Keystore keys. The beta excludes account preferences and private files from Android backup and device transfer.
 
 <details>
 <summary>Credential storage and security boundaries</summary>
 
 - iCloud uses AES-GCM with a key generated in Android Keystore and no-backup account storage. Public encryption/decryption code and a key alias are not the device's secret key.
-- Google OAuth values and iCal feed data are in app-private preferences, **not Keystore-encrypted storage**. Preference/private-file backup exclusions do not erase older backups or original credentials files saved elsewhere.
+- Beta.3 encrypts Google client values and access/refresh tokens with AES-GCM, including an atomic migration of existing plaintext values on first credential access. Unavailable/corrupt credentials are reported rather than used through a plaintext fallback. Forgetting the account removes its credentials and encryption key.
+- Google and iCloud credential entry screens block screenshots and avoid saving sensitive field state or requesting autofill/keyboard learning.
+- Feed URLs, cached events, and local event databases remain app-private, not app-level encrypted. Backup exclusions do not erase older backups or original credentials files saved elsewhere.
 - Local device-event database backup remains available. After a restore, reconnect accounts, re-add feeds, and configure preferences.
 - Apple/Google must receive authentication credentials or tokens over HTTPS. This is different from publishing them in GitHub or an APK.
 - Rooted, compromised, or unlocked phones can weaken Android's protections. This beta is not security-certified.
@@ -354,11 +358,11 @@ Kotlin sources live under [`app/src/main/java/com/walleye001/flipcal2/`](app/src
 | --- | --- | --- |
 | Calendar UI | `MainActivity.kt`, `CalendarMarkerColors.kt` | Views, ordering, markers, event details, refresh |
 | Editing and local storage | `EventEditActivity.kt`, `LocalCalendarStore.kt` | Timing, recurrence, D-pad controls, device SQLite data |
-| Accounts and settings | `SetupActivity.kt`, `AuthActivity.kt`, `OptionsActivity.kt` | Google authorization, account setup, preferences |
+| Accounts and settings | `OnboardingActivity.kt`, `SetupActivity.kt`, `AuthActivity.kt`, `OptionsActivity.kt` | Skippable first-install guide, Google authorization, account setup, view preferences |
 | Calendar management | `IcsFeedManagerActivity.kt`, `ICloudManagerUi.kt` | Source groups, selection, calendar creation, sync issues |
 | iCloud | `ICloudAccount.kt`, `ICloudCredentials.kt`, `CalDavClient.kt` | Account encryption, discovery, HTTPS transport |
 | iCloud data and sync | `ICloudStore.kt`, `ICloudSync.kt`, `ICloudDisplay*.kt`, `ICloudEventReader.kt`, `ICalendarCodec.kt` | Queued writes, conflicts, persistent occurrences, parsing |
-| Google and iCal | `GoogleCalendarRepository.kt`, `GoogleCredentials.kt`, `IcsFeedRepository.kt`, `IcsParser.kt` | Provider API, subscription/cache handling |
+| Google and iCal | `GoogleCredentialStore.kt`, `GoogleCalendarRepository.kt`, `GoogleCredentials.kt`, `IcsFeedRepository.kt`, `IcsParser.kt` | Encrypted Google credentials, provider API, subscription/cache handling |
 | Transfers | `EventTransferFlow.kt`, `IcsImportController.kt`, `IcsExportController.kt`, `LocalSend*.kt` | Copy/delete safeguards, files, local-network transfer |
 | Background and reminders | `CalendarSyncFeedback.kt`, `IcsFeedRefreshService.kt`, `BootReceiver.kt`, `ICloudReminders.kt`, `LocalReminders.kt`, `ReminderReceiver.kt` | Scheduled refresh and notifications |
 | Resources and verification | [`app/src/main/res/`](app/src/main/res/), [`app/src/test/`](app/src/test/), [`app/src/androidTest/`](app/src/androidTest/) | Small-screen layouts, themes, synthetic tests, Android checks |

@@ -24,7 +24,7 @@ import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w240dp-h320dp")
-class FeedScreenTest {
+class FeedScreenTest : GoogleCredentialTestSupport() {
     @Test
     fun addIncludesAllSourcesAndRoutesDisconnectedProvidersToTheirAccounts() {
         val context = RuntimeEnvironment.getApplication()

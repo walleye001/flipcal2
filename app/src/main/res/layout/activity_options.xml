@@ -24,12 +24,8 @@
         </LinearLayout>
         <LinearLayout android:id="@+id/settingsView" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="Theme" android:textColor="?attr/calendarTextPrimary" android:textSize="16sp" />
-            <Spinner android:id="@+id/spinnerTheme" android:layout_width="match_parent" android:layout_height="48dp"
-                android:layout_marginBottom="12dp" />
-            <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnAgendaSettings" style="@style/CalendarViewMenuRow"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Agenda view  ›" />
+            <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnViewPreferences" style="@style/CalendarViewMenuRow"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Preferences  ›" />
             <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnGoogleView" style="@style/CalendarViewMenuRow"
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Google Calendar  ›" />
             <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnIcalView" style="@style/CalendarViewMenuRow"
@@ -38,15 +34,25 @@
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:text="iCloud calendar  ›" />
             <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnDeviceView" style="@style/CalendarViewMenuRow"
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Device calendars  ›" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/settingsPreferences" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Default view" android:textColor="?attr/calendarTextPrimary" android:textSize="16sp" />
+            <Spinner android:id="@+id/spinnerDefaultView" android:layout_width="match_parent" android:layout_height="48dp" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:text="Theme" android:textColor="?attr/calendarTextPrimary" android:textSize="16sp" />
+            <Spinner android:id="@+id/spinnerTheme" android:layout_width="match_parent" android:layout_height="48dp"
+                android:layout_marginBottom="12dp" />
             <Switch android:id="@+id/switchHideFuture" android:layout_width="match_parent"
                 android:layout_height="48dp" android:text="Hide future events" android:textColor="?attr/calendarTextPrimary" android:textSize="16sp" />
+            <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnAgendaSettings" style="@style/CalendarViewMenuRow"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Agenda preferences  ›" />
         </LinearLayout>
         <LinearLayout android:id="@+id/settingsAgenda" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
             <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnAgenda" style="@style/CalendarMenuRow"
                 android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Open agenda view  ›" />
-            <Switch android:id="@+id/switchDefaultAgenda" android:layout_width="match_parent"
-                android:layout_height="48dp" android:text="Start in agenda view" android:textColor="?attr/calendarTextPrimary" android:textSize="16sp" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="10dp" android:text="Agenda: days ahead" android:textColor="?attr/calendarTextPrimary" android:textSize="16sp" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"

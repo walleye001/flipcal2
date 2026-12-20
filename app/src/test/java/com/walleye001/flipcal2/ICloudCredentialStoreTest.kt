@@ -18,7 +18,7 @@ import javax.crypto.spec.GCMParameterSpec
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class ICloudCredentialStoreTest {
-    private class TestCipher : CredentialCipher {
+    internal class TestCipher : CredentialCipher {
         private val key = KeyGenerator.getInstance("AES").apply { init(128) }.generateKey()
         var deleted = false
         override fun encrypt(plaintext: ByteArray): ByteArray {

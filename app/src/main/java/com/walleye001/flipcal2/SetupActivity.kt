@@ -16,32 +16,31 @@ class SetupActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         CalendarSettings.applyTheme(this)
         super.onCreate(savedInstanceState)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         setContentView(R.layout.activity_setup)
         installDpadFocusHighlight()
 
         val etClientId = findViewById<EditText>(R.id.etClientId)
         val etClientSecret = findViewById<EditText>(R.id.etClientSecret)
+        for (field in listOf(etClientId, etClientSecret)) {
+            field.isSaveEnabled = false
+            field.importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+            field.imeOptions = field.imeOptions or android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        }
         val btnSave = findViewById<Button>(R.id.btnSaveCredentials)
         softKeys = SoftKeyBar(this)
         softKeys.set("Back", { finish() }, "Save", { btnSave.performClick() })
         val tvLink = findViewById<TextView>(R.id.tvSetupLink)
-        findViewById<Button>(R.id.btnRemoteFeeds).setOnClickListener {
-            startActivity(Intent(this, IcsFeedManagerActivity::class.java))
-        }
-        findViewById<Button>(R.id.btnSetupAccounts).setOnClickListener {
-            startActivity(Intent(this, OptionsActivity::class.java).putExtra(OptionsActivity.EXTRA_OPEN_ACCOUNTS, true))
-        }
 
         // Make the GitHub link clickable
         tvLink.setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW,
-                android.net.Uri.parse("https://github.com/jevdemon/flip2calendar")))
+                android.net.Uri.parse("https://github.com/walleye001/flipcal2#google-calendar")))
         }
 
         // Pre-fill if credentials already exist (user came from settings)
-        val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
-        val existingId = prefs.getString(MainActivity.KEY_CLIENT_ID, "")
-        val existingSecret = prefs.getString(MainActivity.KEY_CLIENT_SECRET, "")
+        val existingId = MainActivity.getClientId(this)
+        val existingSecret = MainActivity.getClientSecret(this)
         if (!existingId.isNullOrEmpty()) etClientId.setText(existingId)
         if (!existingSecret.isNullOrEmpty()) etClientSecret.setText(existingSecret)
 

@@ -50,7 +50,7 @@ internal object GoogleSettings {
     }
 
     fun connected(context: Context) =
-        !prefs(context).getString(MainActivity.KEY_ACCESS_TOKEN, null).isNullOrEmpty()
+        !GoogleCredentialStore.get(context, MainActivity.KEY_ACCESS_TOKEN).isNullOrEmpty()
 
     fun forget(context: Context) {
         synchronized(lock) {
@@ -60,6 +60,7 @@ internal object GoogleSettings {
                     .remove(DISABLED_CALENDARS).putLong(GENERATION, prefs.getLong(GENERATION, 0) + 1).commit()) {
                 throw IOException("Could not remove Google credentials")
             }
+            GoogleCredentialStore.deleteKey()
             clearCache(context)
         }
     }
@@ -73,11 +74,11 @@ internal object GoogleSettings {
     fun configure(context: Context, clientId: String, clientSecret: String) {
         synchronized(lock) {
             val prefs = prefs(context)
-            if (!prefs.edit().putString(MainActivity.KEY_CLIENT_ID, clientId)
-                    .putString(MainActivity.KEY_CLIENT_SECRET, clientSecret)
-                    .remove(MainActivity.KEY_ACCESS_TOKEN).remove(MainActivity.KEY_REFRESH_TOKEN)
-                    .putBoolean(ENABLED, true).putLong(GENERATION, prefs.getLong(GENERATION, 0) + 1).commit()) {
-                throw IOException("Could not save Google credentials")
+            GoogleCredentialStore.save(context, mapOf(
+                MainActivity.KEY_CLIENT_ID to clientId, MainActivity.KEY_CLIENT_SECRET to clientSecret,
+                MainActivity.KEY_ACCESS_TOKEN to null, MainActivity.KEY_REFRESH_TOKEN to null
+            )) {
+                it.putBoolean(ENABLED, true).putLong(GENERATION, prefs.getLong(GENERATION, 0) + 1)
             }
             clearCache(context)
         }
@@ -100,7 +101,6 @@ internal class GoogleCalendarRepository(
     }
 ) {
     private val app = context.applicationContext
-    private val prefs = app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
     private val cache = app.getSharedPreferences("google_calendar_cache", Context.MODE_PRIVATE)
 
     companion object {
@@ -289,7 +289,7 @@ internal class GoogleCalendarRepository(
         check(GoogleSettings.enabled(app)) { "Google sync is off" }
         val generation = expectedGeneration ?: GoogleSettings.generation(app)
         var token = GoogleSettings.ifCurrent(app, generation) {
-            prefs.getString(MainActivity.KEY_ACCESS_TOKEN, null)
+            GoogleCredentialStore.get(app, MainActivity.KEY_ACCESS_TOKEN)
                 ?.takeIf { it.isNotBlank() } ?: throw IOException("Google Calendar needs sign-in")
         }
         fun execute(): Pair<Int, String> {
@@ -316,7 +316,7 @@ internal class GoogleCalendarRepository(
     }
 
     private fun refreshToken(generation: Long): String {
-        val refresh = prefs.getString(MainActivity.KEY_REFRESH_TOKEN, null)
+        val refresh = GoogleCredentialStore.get(app, MainActivity.KEY_REFRESH_TOKEN)
             ?.takeIf { it.isNotBlank() } ?: throw IOException("Google Calendar needs sign-in again")
         val body = FormBody.Builder().add("refresh_token", refresh)
             .add("client_id", MainActivity.getClientId(app))
@@ -328,9 +328,7 @@ internal class GoogleCalendarRepository(
         if (response.body.isBlank()) throw IOException("Empty token response")
         val token = JSONObject(response.body).getString("access_token")
         GoogleSettings.ifCurrent(app, generation) {
-            if (!prefs.edit().putString(MainActivity.KEY_ACCESS_TOKEN, token).commit()) {
-                throw IOException("Could not save Google access token")
-            }
+            GoogleCredentialStore.save(app, mapOf(MainActivity.KEY_ACCESS_TOKEN to token))
         }
         return token
     }

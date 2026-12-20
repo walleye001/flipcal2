@@ -45,7 +45,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w240dp-h320dp")
-class ICloudUiTest {
+class ICloudUiTest : GoogleCredentialTestSupport() {
     @Test
     fun googleAndICloudEventsCanBeCopiedInBothDirections() {
         val selected = account.connect("fake@example.invalid", "fake-password").single()

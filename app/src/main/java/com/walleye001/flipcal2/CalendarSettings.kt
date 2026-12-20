@@ -4,6 +4,12 @@ import android.content.Context
 import android.util.TypedValue
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Spinner
+
+internal enum class CalendarView { DAY, WEEK, MONTH, AGENDA }
 
 object CalendarSettings {
     const val KEY_HISTORY_DAYS = "history_days"
@@ -14,6 +20,7 @@ object CalendarSettings {
     const val KEY_HIGH_CONTRAST = "high_contrast"
     const val KEY_THEME = "theme"
     const val KEY_DEFAULT_AGENDA = "default_agenda"
+    const val KEY_DEFAULT_VIEW = "default_view"
     const val KEY_SHOW_GOOGLE_EVENTS = "show_google_events"
     const val KEY_SHOW_ICAL_EVENTS = "show_ical_events"
     const val KEY_SHOW_ICLOUD_EVENTS = "show_icloud_events"
@@ -24,6 +31,45 @@ object CalendarSettings {
     val syncIntervals = listOf(0, 15, 60, 360, 720, 1440)
     val themeNames = listOf("Dark", "High contrast yellow", "Ocean", "Plum",
         "Studio", "Forest", "Midnight", "Miami", "Light", "Ice", "Stormtrooper", "SicEm", "Ember")
+
+    internal fun defaultView(context: Context): CalendarView {
+        val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        val legacy = if (prefs.getBoolean(KEY_DEFAULT_AGENDA, false)) CalendarView.AGENDA else CalendarView.DAY
+        val index = prefs.getInt(KEY_DEFAULT_VIEW, legacy.ordinal)
+        return CalendarView.values().getOrNull(index) ?: run {
+            android.util.Log.w("CalendarSettings", "Invalid default view; using Day")
+            CalendarView.DAY
+        }
+    }
+
+    internal fun bindViewPreferences(activity: AppCompatActivity, changed: () -> Unit) {
+        val prefs = activity.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        fun bind(id: Int, choices: List<String>, selected: () -> Int, save: (Int) -> Unit) {
+            activity.findViewById<Spinner>(id).apply {
+                adapter = ArrayAdapter(activity, R.layout.spinner_item, choices).apply {
+                    setDropDownViewResource(R.layout.spinner_item)
+                }
+                setSelection(selected())
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, itemId: Long) {
+                        if (position != selected()) {
+                            save(position)
+                            changed()
+                        }
+                    }
+                    override fun onNothingSelected(parent: AdapterView<*>) = Unit
+                }
+            }
+        }
+        bind(R.id.spinnerDefaultView, listOf("Day", "Week", "Month", "Agenda"),
+            { defaultView(activity).ordinal }) {
+            prefs.edit().putInt(KEY_DEFAULT_VIEW, it).remove(KEY_DEFAULT_AGENDA).apply()
+        }
+        bind(R.id.spinnerTheme, themeNames, { themeIndex(activity) }) {
+            prefs.edit().putInt(KEY_THEME, it).apply()
+            activity.recreate()
+        }
+    }
 
     fun historyDays(context: Context): Int =
         context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)

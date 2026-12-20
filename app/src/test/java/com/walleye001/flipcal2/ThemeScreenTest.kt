@@ -49,6 +49,7 @@ class ThemeScreenTest {
         val miamiController = Robolectric.buildActivity(OptionsActivity::class.java).setup()
         val miami = miamiController.get()
         miami.findViewById<Button>(R.id.btnViewSettings).performClick()
+        miami.findViewById<Button>(R.id.btnViewPreferences).performClick()
         assertEquals("Miami", miami.findViewById<Spinner>(R.id.spinnerTheme).selectedItem.toString())
         val miamiAccent = themeColor(miami, androidx.appcompat.R.attr.colorAccent)
         val miamiToolbar = themeColor(miami, R.attr.calendarToolbarSurface)
@@ -94,6 +95,7 @@ class ThemeScreenTest {
             assertEquals(primary, button.currentTextColor)
             assertEquals(toolbar, (button.background as ColorDrawable).color)
             activity.findViewById<Button>(R.id.btnViewSettings).performClick()
+            activity.findViewById<Button>(R.id.btnViewPreferences).performClick()
             val spinner = activity.findViewById<Spinner>(R.id.spinnerTheme)
             val choice = spinner.adapter.getView(0, null, spinner) as TextView
             assertEquals(primary, choice.currentTextColor)

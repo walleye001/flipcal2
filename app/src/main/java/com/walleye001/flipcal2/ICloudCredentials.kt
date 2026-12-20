@@ -86,16 +86,18 @@ internal class ICloudCredentialStore(
     }
 }
 
-private class KeystoreCredentialCipher : CredentialCipher {
+internal class KeystoreCredentialCipher(
+    private val keyAlias: String = "flipcal2.icloud.credentials"
+) : CredentialCipher {
     private val keyStore: KeyStore
         get() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
     override fun encrypt(plaintext: ByteArray): ByteArray {
         val store = keyStore
-        val key = (store.getKey(KEY_ALIAS, null) as? SecretKey) ?: KeyGenerator.getInstance(
+        val key = (store.getKey(keyAlias, null) as? SecretKey) ?: KeyGenerator.getInstance(
             KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore"
         ).apply {
-            init(KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            init(KeyGenParameterSpec.Builder(keyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .build())
@@ -109,19 +111,18 @@ private class KeystoreCredentialCipher : CredentialCipher {
 
     override fun decrypt(ciphertext: ByteArray): ByteArray {
         require(ciphertext.size > IV_SIZE) { "Invalid encrypted account data" }
-        val key = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
-            ?: throw IOException("iCloud account encryption key is unavailable")
+        val key = keyStore.getKey(keyAlias, null) as? SecretKey
+            ?: throw IOException("Account encryption key is unavailable")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, ciphertext.copyOfRange(0, IV_SIZE)))
         return cipher.doFinal(ciphertext, IV_SIZE, ciphertext.size - IV_SIZE)
     }
 
     override fun deleteKey() {
-        keyStore.deleteEntry(KEY_ALIAS)
+        keyStore.deleteEntry(keyAlias)
     }
 
     companion object {
-        private const val KEY_ALIAS = "flipcal2.icloud.credentials"
         private const val IV_SIZE = 12
     }
 }

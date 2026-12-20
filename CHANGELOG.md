@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.1.0-beta.3 - 2026-12-20
+
+### Customization and first launch
+
+- Add View > Preferences for default view, themes, hiding future events, and agenda preferences. Keep source visibility/diagnostics under View without duplicating options.
+- Choose Day, Week, Month, or Agenda as the starting view. Preserve the previous default-agenda setting until a new default is chosen.
+- Replace the general first-launch experience with a compact four-page guide. Skip the entire guide or individual customization/calendar steps; accounts are optional.
+- Show the guide only on a fresh installation, not when upgrading. Persist dismissal before opening it, retain progress through screen recreation, and allow manual reopening under Settings > About > Help > Setup guide.
+- Keep Google setup focused on Google credentials instead of repeating general calendar/account navigation.
+
+### Credential protection
+
+- Encrypt Google OAuth client values and access/refresh tokens with AES-GCM using a device-local Android Keystore key.
+- Migrate existing plaintext credentials together before use. Never use plaintext as a fallback when encryption/decryption fails; report the problem and allow reconnection.
+- Update Google sign-in, background/API sync, and event editing to read/write encrypted credentials. Forgetting Google credentials also removes the encryption key.
+- Protect Google credential entry from screenshots, autofill/keyboard learning, and saved form state, matching the existing iCloud entry safeguards.
+- Preserve iCloud's existing encryption key/format and all Android cloud-backup/device-transfer exclusions.
+- No developer cloud storage, telemetry, or personal-data repository uploads are added. Provider sync still sends calendar data to Apple/Google over HTTPS.
+- Calendar databases, caches, and feed URLs remain app-private rather than app-level encrypted; this release's encryption scope is account credentials/tokens.
+- Validation: 257 unit tests passed; four optional previews were skipped. Release vital lint and signed release/instrumentation APK builds passed. No phone was connected for an on-device upgrade check.
+
 ## 2.1.0-beta.2 - 2026-12-20
 
 ### Independent app identity
