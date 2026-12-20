@@ -1,362 +1,400 @@
-# flipcal2
+<h1 align="center">flipcal2</h1>
 
-A D-pad-friendly, multi-calendar app for Android flip phones. Combine read-only iCalendar subscription feeds, experimental iCloud Calendar (CalDAV), Google Calendar, and offline device calendars. Add and edit supported events in writable calendars.
+<p align="center">
+  <strong>Your calendars. Your flip phone.</strong><br>
+  A D-pad-first calendar for Android flip phones. Keep your plans close without reaching for a smartphone.
+</p>
 
-This is a maintained fork of [jevdemon/flip2calendar](https://github.com/jevdemon/flip2calendar), originally built for a jailbroken **TCL FLIP 2** running AOSP 11. The fork's iCalendar and local-calendar features are independent of upstream. Android 10 or later is required; KaiOS is not supported.
+<p align="center">
+  <a href="https://github.com/walleye001/flipcal2/releases/latest"><strong>Download stable</strong></a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://github.com/walleye001/flipcal2/releases/tag/v2.1.0-beta.1"><strong>Try v2.1 beta</strong></a>
+  &nbsp;&middot;&nbsp;
+  <a href="#calendar-sources">Find your calendar</a>
+  &nbsp;&middot;&nbsp;
+  <a href="CHANGELOG.md">What's new</a>
+</p>
 
-[Download an APK](https://github.com/walleye001/flipcal2/releases) · [Changelog](CHANGELOG.md) · [Getting started](#getting-started) · [Calendar sources](#calendar-sources) · [Security and privacy](#security-and-privacy) · [Code layout](#code-layout)
+## More calendar. Less phone.
 
-## v2.1 beta
+- **See what matters.** Day, week, month, and agenda views, with all-day events first and appointments in time order.
+- **Use the keys you already have.** Navigate with the D-pad, OK, and contextual soft keys. No touchscreen required.
+- **Bring your calendars together.** Follow iCal feeds, connect Google Calendar, add iCloud in the beta, or keep everything local.
+- **Make plans on the go.** Create supported events and set reminders; the beta adds overnight and multi-day editing.
+- **Keep useful information offline.** Device calendars need no account; saved iCloud events remain visible while the beta refreshes.
+- **Take your plans with you.** Import and export `.ics` files, send them with built-in LocalSend, or copy events between calendar types in the beta.
 
-**v2.1.0-beta.1 is a prerelease**, not a replacement for the latest stable v2.0.0 release. Major additions are experimental iCloud CalDAV sync and persistent caches, cross-source event copying, cloud-calendar creation, multi-day/second-precision editing, clearer Accounts/Calendars settings, and held-D-pad minute acceleration. See the [complete changes since v2.0.0](CHANGELOG.md).
+<p align="center">
+  <img src="docs/images/beta-icloud-calendar.png" alt="Your day at a glance: Dark theme with all-day and timed iCloud events in chronological order" width="210">
+  &nbsp;
+  <img src="docs/images/beta-event-timing.png" alt="Plans that last more than a day: Miami theme with separate start and end dates" width="210">
+</p>
 
-### New-feature previews
+<p align="center"><sub>Actual app views with fictional data, in Dark and Miami. Screens show v2.1 beta; appearance varies by device.</sub></p>
 
-Dark and Miami themes with fictional sample data rendered from the app in an isolated test environment, not screenshots of a real account. Appearance varies by theme and device.
+**Compatibility:** Android 10 or later. TCL FLIP 2 users need a compatible AOSP setup. **Not for KaiOS.**
 
-| Cached iCloud events, all-day first | Multi-day event timing |
-| --- | --- |
-| ![iCloud calendar with fictional events in chronological order](docs/images/beta-icloud-calendar.png) | ![Event editor showing separate start and end dates](docs/images/beta-event-timing.png) |
-
-| Separate account settings | Copy an iCloud event to another type |
-| --- | --- |
-| ![Accounts menu with Google and iCloud](docs/images/beta-accounts.png) | ![Share menu showing available device and Google destinations for an iCloud event](docs/images/beta-event-transfer.png) |
-
-## At a glance
-
-![Feature previews showing day and week views, calendar sources, event editing, import and export, and themes](docs/images/feature-preview.png)
-
-Rendered app views use sample events; appearance may vary by device and theme.
-
-## Prerequisites
-
-- An Android 10 (API 29) or newer device; the TCL FLIP 2 requires AOSP and was originally used jailbroken. KaiOS is not supported.
-- An internet connection for iCal feeds, Google Calendar, iCloud, and app updates. Device calendars work offline.
-- **Optional Google Calendar:** a Google account, a web OAuth client, and a browser on the phone for Google sign-in and consent. The browser is not needed for routine sync after authorization and can be disabled if the phone allows it; enable it again if reauthorization is needed. The app does not install or disable a browser.
-- **Experimental iCloud Calendar:** an Apple Account with two-factor authentication and an [app-specific password](https://support.apple.com/en-us/102654). Generate that password on Apple's account website, using another device if needed. The flip phone itself does not need a browser for iCloud setup.
-- To receive a Google credentials JSON file or calendar files via LocalSend, connect the phone and sending device to the same Wi-Fi.
-
-## Themes
-
-Make flipcal2 your own with 13 themes. Choose one under **Settings > View > Theme**. These previews are rendered app views with sample events; actual appearance may vary by device.
-<details>
-   <summary>See all themes in day view</summary>
-
-![Day view previews of all 13 flipcal2 themes](docs/images/theme-previews-day.png)
-</details>
-<details>
-<summary>See all themes in week view</summary>
-
-![Week view previews of all 13 flipcal2 themes](docs/images/theme-previews-week.png)
-
-</details>
+**Choosing a version:** Stable v2.0.0 supports iCal, Google, and device calendars. iCloud, cross-calendar event copying, and the expanded timing editor are **v2.1 beta** features. The beta is experimental: keep another copy of important calendars and verify remote changes.
 
 ## Getting started
 
-1. Download an APK from [this fork's releases](https://github.com/walleye001/flipcal2/releases). Stable and prerelease builds are labeled on the release page.
-2. Install it on a compatible Android phone. For example, with USB debugging and ADB:
-   ```text
-   adb install -r flipcal2-v2.1.0-beta.1.apk
-   ```
-   Use the downloaded APK's actual filename. If installing on the phone, allow installation from the chosen source when Android asks.
-3. Open flipcal2. Use **+New** to create a device event. Configure [iCal](#icalendar-feeds) under **Settings > Calendars > Manage feeds**, or connect [Google Calendar](#google-calendar) and [iCloud](#icloud-calendar-experimental) under **Settings > Accounts**.
-4. Choose your preferred view and theme under **Settings > View**.
+1. **Download and install** the stable or beta APK above. Android may ask you to allow installation from your browser or file manager.
+2. **Start without an account.** Open flipcal2, choose **+New**, and save an event in a device calendar.
+3. **Make it yours.** Choose a view and theme under **Settings > View**, then add the calendars you want to follow.
 
-An APK signed with a different key cannot update an existing installation. Back up local events before uninstalling: uninstalling or clearing app data can remove them.
+Update an existing installation rather than uninstalling it. **Export important device events before uninstalling or clearing app data.**
 
-## Phone controls
+<details>
+<summary>Installation help and device requirements</summary>
 
-![Simplified TCL FLIP 2 control diagram: soft keys, D-pad and OK, star and hash](docs/images/tcl-flip-2-controls.svg)
+- Internet access is needed for subscriptions, cloud sync, and app updates, not for device calendars.
+- Google setup needs a browser on the phone and your own web OAuth client. Routine sync does not need the browser after sign-in.
+- iCloud setup needs an Apple Account with two-factor authentication and an [app-specific password](https://support.apple.com/en-us/102654). You can generate it on another device.
+- LocalSend needs both devices on the same Wi-Fi.
+- For TCL FLIP 2/AOSP setup and device guidance, see the [original project](https://github.com/jevdemon/flip2calendar).
 
-The diagram is an original, simplified guide, not a scale drawing. For the actual handset, see the [TCL FLIP 2 product image from Tracfone](https://www.tracfone.com/content/dam/tracfone/en/images/e-commerce/phones/tcl/flip2/604x368_TCL_Flip_2_OPN_FRONT_BACK.png).
+With USB debugging enabled, you can install using ADB:
 
-| Button | What it does |
-| --- | --- |
-| **D-pad** | Move the highlight through buttons, dates, events, and menus. |
-| **OK / center** | Select the highlighted item. |
-| **Left soft key** | Follow the bottom-left screen label. On the calendar, **+New** creates an event. |
-| **Right soft key** | Follow the bottom-right screen label. On the calendar, cycle Day → Week → Month → Today/day. In Settings, it is **Back**. |
-| **\*** | Return to today in the current calendar view. |
-| **#** | Focus the top navigation from the calendar. |
+```powershell
+adb install -r flipcal2-v2.1.0-beta.1.apk
+```
 
-Soft keys are contextual: for example, the event editor uses left **Back** and right **Save**. Always check the labels on the screen.
+Use your downloaded APK's actual filename. An APK with a different signing certificate cannot update the existing app; do not uninstall to work around this without exporting local events first.
 
-### Views and navigation
-
-- **Day:** Select an event for its details. With the day panel or event list focused, press **left/right** to move between days.
-- **Week:** Select a date and browse its events; left/right from the day panel or event list moves between days.
-- **Month:** Move through the grid and press **OK** on a date to open its day.
-- **Agenda view:** Open **Settings > View > Agenda view** to open the agenda or make it the default view. Configure 0–30 days of history and 1–60 days ahead.
-- Use the top navigation buttons to switch views. The gear opens **Settings** directly. Press **OK** while focused on the date navigator (the date between the arrows) to refresh local events, enabled iCal feeds, Google calendars, and the selected iCloud calendar without changing the selected day or view. The arrows still navigate dates. Press **\*** to return to today, or **#** to reach the top navigation.
-
-### Themes and view settings
-
-Choose **Settings > View > Theme** for dark and light palettes including Ice, Stormtrooper, SicEm, Ember, and Miami. Changes apply immediately. Local and iCal event markers use theme-matched colors; Google-provided calendar colors are preserved when available. Palette colors can repeat.
-
-The View menu groups agenda options and independent Google, iCal, and iCloud visibility settings. Hiding a source does **not** disable its sync or notifications. Each source (Google, iCal, iCloud, and device) has optional load diagnostics, **off by default**. When several are enabled, one compact two-line message rotates every four seconds, independently of the calendar's empty-state message. Rotation stops when the main screen is paused.
-
-Account setup lives in **Settings > Accounts**. Calendar management lives in **Settings > Calendars**, ordered **Auto-sync**, **Manage feeds**, **Notifications**, then **Import / Export**. **Manage feeds** has expandable Google, iCloud, iCal, and device-calendar groups; account credentials and alert preferences are not duplicated there.
-
-To add calendars, open **Calendars > Manage feeds > Add** and choose **iCal feed**, **Device calendar**, **Google calendar**, or **iCloud calendar**. A disconnected cloud source opens its account setup. Once connected, choose **Use existing calendars** or **Create calendar**. Google supports multiple enabled calendars; iCloud currently uses one selected calendar. Creating a new cloud calendar requires a network connection and provider permission. If creation is not confirmed, refresh the calendar list before retrying because it may already exist.
-
-The event editor has separate start and end dates and optional seconds (0–59). In either time picker, focus the minutes and tap **up/down** for one-minute adjustment. Hold for **two seconds** to move to the previous/next quarter-hour; continued holding steps every half-second. Hour rollover works normally. Releasing restores one-minute taps; hours and AM/PM retain their normal controls. Press **OK** to accept the time. **Seconds** expands the grouped controls; hiding them preserves their values, and existing nonzero seconds are shown on initial editing. All-day events hide the seconds controls. For all-day events, end date is the **last included day**; provider exports use an exclusive end date. For overnight events choose a later end date. Multi-day events appear on each covered day, without creating extra events or reminders. Device-event storage is upgraded without discarding existing calendars, events, or recurrence exclusions. **About** is compact, with detailed help available by topic.
-
-Events are sorted by day, with all-day events first and timed events ordered by their actual start timestamps (including seconds), across all sources. Sorting runs each time the event list is rendered, including cached loads, refreshes, and newly added events. Timed items without a known start timestamp follow timed items with known starts.
+</details>
 
 ## Calendar sources
 
-| Source | Create and edit on the phone? | Sync |
+Use one source or combine several. A Google account is not required to use the app.
+
+| Source | What you can do | What you need |
 | --- | --- | --- |
-| [iCalendar feed](#icalendar-feeds) | No; feeds are read-only | Periodic or manual refresh |
-| [iCloud Calendar (experimental)](#icloud-calendar-experimental) | Yes, for supported events in a writable selected calendar | On launch/resume, manually, every 15 minutes while in use, and through background Auto-sync |
-| [Google Calendar](#google-calendar) | Yes, for writable calendars | Manual and periodic Google Calendar API refresh |
-| [Device calendar](#device-calendars) | Yes | Stored locally; export to transfer |
+| **[Device](#device-calendars)** | Create and edit events offline inside flipcal2 | No account |
+| **[iCal feed](#icalendar-feeds)** | Follow a subscribed calendar; refresh automatically or manually | A subscription URL; feeds are read-only |
+| **[Google Calendar](#google-calendar)** | Create and edit events in writable calendars | Google account, OAuth client, and browser for setup |
+| **[iCloud / beta](#icloud-calendar)** | View, create, and edit supported events in one selected calendar | Apple app-specific password and calendar permission |
 
-### iCalendar feeds
+**Looking for another provider?** If it offers an iCal/ICS subscription URL, use the [iCal feed setup](#icalendar-feeds). This can cover shared, work, school, and other calendars, depending on the provider and your account's sharing permissions; it is **read-only**, not a native account connection. Look for **Subscribe**, **iCal**, **ICS**, or **webcal** in the provider's calendar settings. Keep private subscription links private.
 
-Use an iCal subscription URL from your calendar provider; no Google account or Google services are needed.
+There is no native Outlook/Microsoft 365 account sign-in. For those and other providers, use an available subscription URL or an exported `.ics` file instead.
 
-1. Open **Settings > Calendars > Manage feeds**.
-2. Choose **Add > iCal feed**, enter the feed URL and, optionally, a name.
-3. Expand **iCal feeds** and select a feed row for on/off and edit/delete actions, or **Sync** to refresh enabled calendars.
-4. Set the background refresh interval between 15 minutes and 24 hours, or turn automatic checks off.
+**Already have an `.ics` file?** [Import it into a device calendar](#import-and-export-files). Importing a file makes a local copy; it does not subscribe to future changes.
 
-![iCal setup: open Manage feeds, choose Add and iCal feed, then enter the URL and save](docs/images/guide-ical.png)
+**Using Apple Calendar?** Connect the account that actually stores your events: [iCloud setup](#icloud-calendar) for iCloud-backed calendars, or [Google setup](#google-calendar) for Google-backed calendars. For a read-only subscription, use an iCal URL instead. Calendars stored only on another device need an export/transfer first.
 
-To make a long URL easier to enter, text it to your phone and copy it if your phone supports copying, or use a smartphone-to-text-field app supported by your phone. You can also type the link as you only have to do it once.
+**Accounts** connects Google and iCloud. **Calendars > Manage feeds** adds, selects, and organizes calendars. Its expandable groups keep sources together without mixing account setup with calendar preferences.
 
-`http://`, `https://`, `webcal://`, and `webcals://` URLs are supported; `webcal` and `webcals` are normalized to HTTPS. Feed status reports invalid URLs, network/HTTP errors, invalid responses, and parsing failures. Cached events remain available after a failed refresh, and the next scheduled check retries it.
+<a id="device-calendars"></a>
 
-Android schedules background checks, so battery and network restrictions can delay them. The schedule persists across reboots; open the updated app once after installation to enable checks for existing feeds.
+<details>
+<summary>Set up an offline device calendar</summary>
 
-Feeds are **read-only**: changes made on the phone do not write back to the provider. For a shared iCloud calendar, try the [experimental iCloud account](#icloud-calendar-experimental) or use the [iCal workaround](#ical-workaround-for-shared-calendars). The parser supports timed and all-day events, IANA/fixed-offset/UTC time zones, and daily, weekly, monthly, and yearly recurrence expansion.
+The built-in Device calendar is ready to use. For another calendar, open **Settings > Calendars > Manage feeds > Add > Device calendar**.
 
-### iCloud Calendar (experimental)
+Expand the device group and select a calendar to rename or export it, or delete an added calendar and its events. These calendars live inside flipcal2; they do not automatically sync with another phone or provider.
 
-**Included in v2.1 beta, but still experimental. It is not included in stable v2.0.0. Keep another copy of important events and verify writes with your provider; do not rely on the beta as your only calendar copy.**
+</details>
 
-1. Generate an [Apple app-specific password](https://support.apple.com/en-us/102654). Do not use your normal Apple Account password or share the app-specific password.
-2. Open **Settings > Accounts > iCloud**, enter your Apple Account email and app-specific password, and connect. Use the up/down keys to navigate the scrollable form and reach **Connect**. Later calendar selection is managed under **Calendars > Manage feeds > iCloud** rather than duplicating account setup there.
-3. Select a discovered calendar. Its entry says whether it is writable. A shared calendar must grant **your connected account** write access; the app does not write to a different calendar when access is missing. Only one iCloud calendar is selected at a time.
-4. Choose that calendar when creating an event. Supported events can be edited or deleted from their details. Edits are queued on the phone and synced when online. Open **Accounts > iCloud > Review sync issues** to inspect a conflict or a read-only pending change; discarding local changes uses the last refreshed server version.
-5. To remove the account, open **Accounts > iCloud > Disconnect**. If changes are pending, confirm explicitly before they are discarded. Disconnect deletes the locally stored credentials, encryption key, cached events, and scheduled iCloud reminders; revoke the app-specific password separately in your Apple Account if desired.
+<a id="icalendar-feeds"></a>
 
-Credentials are encrypted using Android Keystore and stored only on this device. The CalDAV connection uses HTTPS. Existing read-only iCal subscriptions are separate; subscribing to the same calendar as well may show duplicates. iCloud sync runs on launch/resume, manually, and every 15 minutes while the main screen is active. **Settings > Calendars > Auto-sync** also schedules the selected iCloud calendar alongside enabled iCal feeds and Google calendars while the app is closed; **Off** disables periodic network work. Android controls background timing and may delay checks for battery savings or connectivity. This is **not push sync**. Pending changes are kept locally, but uninstalling or clearing app data removes them.
+<details>
+<summary>Set up an iCal subscription from your provider</summary>
 
-Saved iCloud events can be read while network sync is running. If a calendar listing omits a previously saved event, sync checks its resource directly before removing it; network failures preserve the cache. **Sync now** reports the number of saved calendar items, while **Check next 30 days** reports occurrence and unsupported-item counts without exposing event details.
+1. Open **Settings > Calendars > Manage feeds > Add > iCal feed**.
+2. Enter the subscription URL and an optional name.
+3. Expand the iCal group to enable, edit, or remove a feed.
+4. Choose **Calendars > Auto-sync** for periodic checks, or use **Sync** for a manual refresh.
 
-Optional iCloud diagnostics report saved items, occurrences in the loaded range, and events actually shown after filters. Saved items are not the same as occurrences on a particular day. Displayed occurrences are saved in the account's app-private, no-backup SQLite database, so cached events appear before revalidation even after an app-process restart. A resource fingerprint lets unchanged events reuse their saved display data instead of reparsing the whole calendar. Edits, deletions, changed permissions, account changes, and display time zones are handled separately; a failed refresh does not erase the last displayed cache. The first load of an uncached range still needs preparation. Successful syncs prepare a rolling window from 30 days ago to 60 days ahead for upcoming views and reminders. Ordinary events use a lightweight streaming reader; recurrence and embedded time zones use the full iCalendar model, retained in memory across date ranges. Recurring series may continue indefinitely, so occurrences are expanded for bounded date ranges rather than attempting an unlimited load. **View-only** means an event can be displayed but cannot safely be edited here. Event details now explain whether read-only behavior comes from calendar permissions, a sync conflict, or an editor limitation. Event rows label iCloud and iCal sources separately.
+Prefer HTTPS feeds. `webcal` and `webcals` links are converted to HTTPS; HTTP is also supported but is not encrypted in transit. If typing a long link is difficult, transfer or copy it using a method your phone supports.
 
-Pressing **OK** on the main calendar's date navigator and the **Sync** button in **Manage feeds** refresh enabled iCal feeds, enabled/connected Google calendars, and the selected iCloud calendar. iCloud refreshes only the selected calendar, not every calendar in the account.
+Subscriptions are read-only. To add something to a shared calendar, use a writable cloud account or the file-transfer workflow below. Subscribing to a calendar you already connected through another source can show the same event twice.
 
-Both controls use the same all-source refresh flow, including device events. The date navigator shows subtle **Feeds refreshed** feedback only after enabled-source work succeeds, then fades it away. Failures get an incomplete-refresh message instead; existing caches are retained. Manage feeds uses a broad source-management hint and an aggregate refresh summary, rather than an iCloud-only result.
+</details>
 
-When discovery reports that write access was removed or the selected calendar is no longer available, the app stops accepting new changes for it and keeps pending changes. Restore access and sync again; permissions cannot be rechecked while offline.
+<a id="google-calendar"></a>
 
-If sync fails, the status shows the failed step and a sanitized reason. Share only that status when asking for help, not your credentials, calendar URLs, or event details.
+<details>
+<summary>Connect Google Calendar</summary>
 
-The editor supports single-day, multi-day, overnight, and second-precision events and simple weekly, monthly, or yearly series. iCloud's existing display limit remains a 366-day event span. Series edits and deletions apply to the **whole series**; existing recurring times cannot be changed here. Existing tags and reminders are preserved but cannot be edited. Meeting invitations, recurrence exceptions, additional recurrence dates, non-simple recurrence rules, foreign-timezone recurring events, and unsupported alarm patterns may make an event view-only. These restrictions avoid rewriting details the editor cannot represent; they do not necessarily mean the iCloud calendar itself is read-only. Some dense recurrence rules, custom time zones, event times within a daylight-saving gap, and recurring times that cross one cannot be displayed. Enable iCloud popup reminders under **Calendars > Notifications**; alerts are off by default. Supported event alarms use the app's normal reminder notifications; events without alarms use the same default times as iCal feeds. Unsupported alarm patterns are not replaced with invented reminder times. New-item notifications use the same opt-in alerts and do not announce the initial import or ordinary edits. Cached reminders can be restored after reboot without a network request, and incomplete or failed refreshes preserve the existing schedule. A sync conflict is never silently overwritten; an uncertain create is not automatically repeated unless the app knows it was not sent.
+1. Open **Settings > Accounts > Google > Google setup**.
+2. Enter your web OAuth client credentials, or choose **Receive JSON via LocalSend** to receive your downloaded credentials file.
+3. Review the fields and choose **Save and Continue** to sign in through the browser.
+4. Expand Google under **Calendars > Manage feeds** to select enabled calendars.
 
-For manual verification with an account you are authorized to use: connect and check the calendar's permissions; create, edit, and delete a disposable event and verify each change on an iPhone; test an offline edit and reconnect; test a conflicting edit on both devices; and confirm disconnect removes the account. Use a disposable test calendar and avoid putting credentials or real calendar data in logs, screenshots, tests, or repository files.
+Receiving a credentials file does not automatically save it or start sign-in. The authorized redirect URI must exactly match `http://localhost`, without a trailing slash. See the upstream [Google OAuth setup guide](https://github.com/jevdemon/flip2calendar/blob/main/README.md#google-oauth-setup-required) for creating the client.
 
-### Google Calendar
+Routine synchronization uses the Calendar API without requiring Google Play Services or an open browser. Re-enable the browser if Google asks you to sign in again. Google's [device-code flow](https://developers.google.com/identity/protocols/oauth2/limited-input-device#allowedscopes) does **not** support Calendar permissions, so google.com/device cannot replace this setup.
 
-Google is optional; the app communicates with the Calendar REST API without Google Play Services. To connect an account, open **Settings > Accounts > Google > Google setup** and follow the setup flow.
+</details>
 
-![Google setup: open Google settings, choose setup, and save credentials before browser sign-in](docs/images/guide-google.png)
+<a id="icloud-calendar"></a>
 
-For credentials and authorization details, see:
+<details>
+<summary>Connect iCloud Calendar / experimental beta</summary>
 
-- [Google OAuth setup](https://github.com/jevdemon/flip2calendar/blob/main/README.md#google-oauth-setup-required)
-- [How OAuth works on AOSP](https://github.com/jevdemon/flip2calendar#how-oauth-works-on-aosp)
+1. Generate an [Apple app-specific password](https://support.apple.com/en-us/102654), not your normal Apple Account password.
+2. Open **Settings > Accounts > iCloud**, enter your account email and app-specific password, and connect.
+3. Select a discovered calendar under **Calendars > Manage feeds > iCloud**. Only one iCloud calendar is selected at a time.
+4. Choose that calendar when creating an event. Remote changes are queued locally and synced when online.
 
-In Google setup, choose **Receive JSON via LocalSend** to receive the downloaded web OAuth credentials file from a device on the same Wi-Fi. Accept the sender on the phone; the client ID and secret populate the fields. Review them and choose **Save and Continue** when ready. Receiving the file does not itself save credentials or start sign-in. The authorized redirect URI must exactly match the app's `http://localhost` (without a trailing slash).
+A shared calendar must grant your connected account write access. Event details explain whether an item is read-only because of permissions, a conflict, or an editor limitation.
 
-Saving credentials opens a browser for Google sign-in. If no browser is available, install or enable one, then return to **Google setup** and save the credentials again. Once connected, routine synchronization and token refresh do not require a browser; if your phone permits it, you can disable the browser afterward and re-enable it if Google asks you to sign in again. Do not clear app data or uninstall to retry; that can remove local events.
+Use **Accounts > iCloud > Review sync issues** for conflicts or pending changes. Disconnecting removes the account's local credentials, encryption key, cache, and reminders; confirm before discarding pending changes. Revoke the app-specific password separately in your Apple Account when appropriate.
 
-Google's [limited-input device flow](https://developers.google.com/identity/protocols/oauth2/limited-input-device#allowedscopes) does not include Calendar scopes, so a browser-free device-code sign-in is not available for this integration. The documented allowed scopes cover basic identity, selected Drive access, and YouTube, not Calendar. A code at google.com/device can sign in to supported services, but does not grant this app Calendar access; authorization and the Calendar REST API are separate concerns. The token-refresh examples mentioning Calendar do not expand the device flow's allowed scopes.
+</details>
 
-The app does not install or disable a browser for you. The existing Google setup uses a web OAuth client and localhost redirect; it has not been verified on every device or account and may require different credentials or future changes to meet Google's current Android guidance. Do not paste account tokens into third-party pairing websites. An off-phone authorization relay would introduce a separately trusted service and is not implemented in this beta.
+<details>
+<summary>Add an existing cloud calendar or create a new one</summary>
 
-Create and edit events in calendars where your account has write access. Google event reminders use event overrides or calendar defaults; Google calendar colors are retained when provided. Manage display visibility under **Settings > View > Google Calendar**.
+Choose **Calendars > Manage feeds > Add > Google calendar / iCloud calendar**. Connect the account if prompted, then use an existing calendar or create a new one.
 
-Under **Settings > Calendars > Manage feeds**, expand the Google group and select an individual calendar row to enable or disable it. Account-wide sync, setup, and forgetting credentials are available only under **Settings > Accounts > Google**. Forgetting credentials does not revoke access in your Google account. Press **OK** on the calendar date navigator to refresh enabled Google calendars, iCal feeds, and the selected iCloud calendar; **Settings > Calendars > Auto-sync** schedules these sources. Android may delay background checks. Google caches a window from 30 days ago to 60 days ahead; other dates are fetched when viewed.
+Creation requires connectivity and permission. If confirmation fails, refresh the calendar list before retrying: the calendar may already have been created.
 
-A Google hostname-lookup failure indicates a network/DNS problem, not a reason to clear app data. Check Wi-Fi/mobile connectivity and retry; cached events are retained. Connection failures are classified in logs without credentials, calendar URLs, or event contents.
+</details>
 
-### Device calendars
+## Made for the D-pad
 
-The built-in Device calendar works offline, without an account. Open **Settings > Calendars > Manage feeds** and choose **Add > Device calendar** to create one; expand the device-calendar group and select a calendar row to rename or export it, or delete an added calendar and its events.
+**OK** selects. **Left/right** moves between days when the day panel or event list is focused. The bottom labels tell you what the soft keys do.
 
-Use **+New**, choose a device calendar, enter event details, and press **Save**. Local events support reminders, emoji tags, and weekly, monthly, or yearly recurrence. A single recurring occurrence can be edited or deleted without changing the others. Timed device events use floating local time.
+Press **OK on the date between the arrows** to refresh enabled sources without losing your place. The gear opens Settings.
 
-![Create a device event: press New, enter details, and press Save](docs/images/guide-local-events.png)
+<details>
+<summary>Controls, views, themes, and event editing</summary>
 
-Device calendars live in the app on this phone: they do not automatically sync. **Uninstalling or clearing app data can remove them.** Export important events before doing either. A live subscription link for a device calendar is not included.
+| Control | Action |
+| --- | --- |
+| **D-pad** | Move through buttons, dates, events, and menus |
+| **OK** | Select the highlighted item |
+| **Left soft key** | Follow the bottom-left label; **+New** on the calendar |
+| **Right soft key** | Follow the bottom-right label; cycle views on the calendar, **Back** in Settings |
+| **\*** | Return to today in the current view |
+| **#** | Focus the top navigation |
 
-## Notifications and reminders
+Soft keys change with the screen. The event editor uses left **Back** and right **Save**.
 
-Open **Settings > Calendars > Notifications > Feed alerts** to control alerts for individual iCal feeds. Feed alerts are on by default:
+### Find the right view
 
-- Supported event `VALARM` triggers take precedence. Without one, timed events alert 10 minutes before, and all-day events at 6 PM the previous day.
-- Relative start/end triggers, absolute date-time triggers, and repeated alarms are supported. Unsupported triggers are logged and do not receive a default alert.
-- Feed alarms are scheduled from cached events up to 60 days ahead and restored after reboot. Refresh the feed or open the app to schedule later events, especially if automatic sync is off.
-- After a refresh, newly added feed event IDs can generate a notification when the app is not visible and feed alerts are enabled. The first successful refresh establishes a baseline without notifying; edits to existing events do not count as new events. This notification applies to iCal feeds, not Google Calendar.
+- **Day:** Open an event for its details.
+- **Week:** Select a date and browse its events.
+- **Month:** Move through the grid and press OK to open a day.
+- **Agenda:** Open **Settings > View > Agenda view**. Configure 0-30 days of history and 1-60 days ahead.
 
-Google popup reminders are refreshed when the app loads or an event is saved and need network access. On Android 15 and later, open the app after reboot to restore them. After upgrading from an earlier version, reboot and reopen the app to clear Google reminders scheduled by the old version.
+### Choose your look
 
-Android notification and exact-alarm permissions, battery restrictions, and device settings can affect delivery. Reminders may arrive late when exact alarms are unavailable.
+Open **Settings > View > Theme** for 13 palettes, including Dark, Miami, Ember, and high-contrast yellow. [Browse the theme gallery](docs/images/theme-previews-day.png).
 
-## Import and export
+Source visibility is separate from sync: hiding Google, iCal, or iCloud events does not turn off their background work or reminders. Optional source diagnostics are off by default; multiple enabled diagnostics rotate in one compact label.
 
-**Settings > Calendars > Import / Export** contains file and LocalSend import options, export guidance, and the iCal workaround. You can also export an individual event from its details or a whole device calendar from its calendar menu.
+### Make an event
 
-### Send an event or calendar
+Choose **+New**, select a writable calendar, enter the details, and save. Supported events can include a location, description, emoji tag, and reminders. Device calendars also support weekly, monthly, or yearly recurrence and individual-occurrence edits.
 
-For an individual event, choose **Share > Copy / convert to Device, Google, or iCloud**. Only different provider types with an available destination are offered: device calendars, enabled writable Google calendars, or the selected writable iCloud calendar. Read-only iCal feeds cannot receive events. The editor's Share button uses the last saved device event, not unsaved edits.
+In the beta, start and end dates are separate. For an all-day event, the end date is the **last included day**; for an overnight event, select a later end date.
 
-Confirm the destination first. Timing (including multi-day spans and seconds), title, location, description, tags, and supported popup reminders are preserved. The copy is independent and uses the destination calendar's visibility; unsupported invitations, special Google events, email/unsupported reminders, sub-second timing, and ambiguous daylight-saving timing are rejected rather than silently changed.
+In either time picker, focus the minutes:
 
-Supported device and iCloud series offer **This occurrence** or **Entire series**. Google transfers currently copy only the selected occurrence because the full exception set cannot safely be represented. Entire-series creation in iCloud is not offered when exclusions cannot be preserved. Read-only originals are kept, and a single occurrence of an iCloud series cannot be deleted here.
+- **Tap up/down** for one-minute adjustment.
+- **Hold for two seconds** to step to the previous/next quarter-hour.
+- **Keep holding** to step every half-second; release to return to normal taps.
 
-After a confirmed destination copy, choose **Delete** or **Keep** for a safely deletable original. Device deletion checks the saved snapshot; Google deletion uses the captured account generation and event ETag; iCloud deletion checks its snapshot and retains its normal conflict handling. An iCloud queued or uncertain create is **not** confirmation. Interrupted/unconfirmed copies never offer deletion; check the destination before retrying to avoid duplicates. An iCloud deletion can remain queued until sync succeeds.
+Press OK to accept. **Seconds** expands optional precision controls; hiding them preserves their values. Existing nonzero seconds are shown when editing.
 
-Whole-calendar migration is not part of this event Share feature. Existing device-calendar **Export to Google** remains under **Calendars > Manage feeds**, including its event selection and post-copy deletion confirmation.
+</details>
 
-1. Select an event and choose **Share > Export .ics**, or open **Settings > Calendars > Manage feeds** and choose a device calendar's export option.
-2. For a recurring local event, choose a single occurrence or the whole series. Emoji tags appear before exported event titles.
-3. Choose LocalSend, save a file, or try a compatible sharing app.
-4. Verify the file arrives and can be imported before removing local events. Saving or a successful transfer can offer a deletion prompt; the app never deletes the events automatically. Canceling or an unconfirmed share keeps them.
+## Stay up to date
 
-**Share file with more apps** may offer messaging or Bluetooth apps that accept attachments; availability and delivery depend on the app and carrier. **Share calendar text** and **Text message** send calendar contents as text, not an `.ics` attachment; long calendars may require many messages. To send a file instead, save it and attach it in a compatible app. Android Bluetooth file transfer may work with Android devices, but iPhone AirDrop is not ordinary Android Bluetooth file transfer.
+**Settings > Calendars > Auto-sync** schedules enabled iCal feeds, Google calendars, and the beta's selected iCloud calendar. Manual refresh is available from the date navigator or **Manage feeds > Sync**.
 
-### LocalSend
+Saved events remain available when a refresh fails. Successful manual refreshes show brief **Feeds refreshed** feedback; incomplete refreshes are reported rather than presented as success.
 
-Sending and receiving are built into flipcal2; **no additional APK is needed on the flip phone**. Install and open [LocalSend](https://localsend.org/) on the other device, such as an iPhone, and connect both devices to the same Wi-Fi.
+Set alerts under **Settings > Calendars > Notifications**. Android permissions and battery management can affect when sync and reminders run.
 
-1. On the flip phone, export an event or device calendar and choose **LocalSend**.
-2. Start searching on the phone. On the receiver, open LocalSend's **Send** tab and tap refresh to help discovery. Alternatively, enter the receiver's IPv4 address and port (default `53317`) shown in its LocalSend receive information.
-3. Check the recipient, accept the transfer on the receiving device, and import the received `.ics` file in a compatible calendar app. Confirm that the event appears in the intended calendar.
-4. Only then decide whether to confirm the optional removal of the local events.
+<details>
+<summary>Background sync, reminders, and app updates</summary>
 
-Only encrypted LocalSend receivers are supported. Discovery is unauthenticated: check the receiver's name and IP before sending private information, especially on shared networks. The receiver certificate is pinned for the transfer, but initial discovery does not prove device identity. Networks can block discovery or connections; manual IP entry can help when multicast is blocked. Canceled, rejected, or failed transfers keep local events.
+- Auto-sync intervals range from 15 minutes to 24 hours; **Off** disables periodic network checks. Open the updated app once to enable scheduling for existing sources.
+- iCloud also checks on launch/resume and every 15 minutes while the main screen is active. This is polling, not push sync.
+- Google and iCloud prepare a rolling window around today, from 30 days ago to 60 days ahead. Other ranges may need loading; infinite recurring series are not expanded all at once.
+- Cached iCloud occurrences survive app restarts and stay visible during revalidation. An initial uncached range still takes time to prepare.
+- iCal alerts are on by default. Supported event alarms take precedence; otherwise timed events default to 10 minutes before, and all-day events to 6 PM the previous day.
+- iCloud alerts are opt-in. Supported alarms use the normal reminder system; unsupported alarms are not replaced with invented times.
+- Opt-in new-item notifications do not announce the initial iCal/iCloud import or ordinary edits.
+- Google popup reminders follow event overrides or calendar defaults and need network access to refresh. On Android 15+, reopen the app after reboot to restore them.
+- Android notification/exact-alarm permissions and network/battery restrictions can delay delivery. Cached iCal/iCloud reminders can be restored after reboot.
 
-### iCal workaround for shared calendars
+For app updates, open **Settings > Updates > Check for updates**. Hold the control to check betas. **Installed changelog** and **Update changelog** open release notes.
 
-iCal subscriptions are **read-only**: flipcal2 cannot write an event back through an iCal feed. For example, suppose you subscribe to a shared iPhone/iCloud calendar and take your flip phone out as a companion while your iPhone stays behind. You can save an event on the flip phone, then transfer it to your iPhone when the phones are together again.
+Android requires confirmation to install updates. An APK replaced under an unchanged tag is not detected as a new version. Older v1.5-beta installations need a manual update first.
 
-![iCal workaround steps 1 to 3: save a local event, reconnect the phones to the same Wi-Fi, and export the event as an iCalendar file](docs/images/guide-ical-workaround-1.png)
+</details>
 
-1. **While away:** On the flip phone, press **+New**, choose a **device calendar**, and save the event. It is stored locally, even offline; it has not yet been added to the shared calendar.
-2. **When together again:** Connect both phones to the same Wi-Fi. Install and open [LocalSend](https://localsend.org/) on the iPhone; flipcal2 already includes LocalSend on the flip phone.
-3. **Export:** On the flip phone, select the saved event and choose **Share > Export .ics**. For a recurring event, choose an occurrence or the whole series.
+## Move plans between phones and calendars
 
-![iCal workaround steps 4 to 6: send to the iPhone, import into a shared calendar, then verify before removing the local event](docs/images/guide-ical-workaround-2.png)
+Export an event, import an `.ics` file, or send a calendar to another device with **LocalSend built in**. In v2.1 beta, an event's **Share** menu can also copy it to an available calendar of a different type.
 
-4. **Transfer:** Choose **LocalSend**, find the iPhone or enter its IP, verify the receiver, and accept the file on the iPhone. If discovery fails, open LocalSend's **Send** tab on the iPhone and tap refresh during the search.
-5. **Import:** Open the received `.ics` on the iPhone and use a compatible calendar app to import it into the intended **writable shared calendar**. Import and calendar selection depend on the receiving app and provider; receiving a file alone does not add the event.
-6. **Verify, then remove:** After the file is sent, flipcal2 offers **Keep** or **Delete** for the exported local event. Leave that prompt open while you confirm the event was imported into the shared calendar and synced. Only then choose **Delete** to remove the local event and avoid a duplicate. If you cannot verify it yet, choose **Keep**; you can delete the local event later from its **Edit** screen.
+**Copy first. Verify the destination. Then decide whether to keep or delete the original.**
 
-The deletion removes the event stored in flipcal2, not the `.ics` file on the iPhone. After the provider publishes the updated calendar, refresh the subscribed feed on the flip phone; the event appears there only if that feed includes it. This workaround is for read-only iCal feeds, not writable Google calendars.
+<a id="import-and-export-files"></a>
 
-### Import an `.ics` file
+<details>
+<summary>Copy events, import/export files, and use LocalSend</summary>
 
-1. Open **Settings > Calendars > Import / Export**.
-2. Choose **Import from file** and select an `.ics` file with the device's file manager, or choose **Receive via LocalSend** and keep the receive screen open for the transfer.
-3. Pick a device calendar and confirm the import.
+### Copy an event to another calendar type / beta
 
-![Receive via LocalSend: open Import / Export, select Receive via LocalSend and a device calendar, then accept the sender and confirm the import](docs/images/guide-localsend.png)
+Open an event and choose **Share > Copy / convert to Device, Google, or iCloud**. Only different types with an available writable destination are offered; iCal feeds cannot receive events.
 
-Imports create local copies; importing the same file twice creates duplicates. Multi-day events and seconds are preserved. Unsupported recurrence rules, recurrence exceptions, duration properties, and other unsupported details are rejected rather than silently converted. LocalSend devices must be on the same local network; accept transfers only from devices you trust.
+<img src="docs/images/beta-event-transfer.png" alt="Dark Share menu offering available Device and Google destinations for an iCloud event" width="220">
 
-## App updates
+Supported timing, title, location, description, tags, and popup reminders are preserved. The editor's Share button uses the last saved event, not unsaved changes.
 
-Open **Settings > Updates > Check for updates** for stable releases, or hold the control to check for beta releases. View the current version's notes with **Installed changelog**. When an update is available, choose **Update changelog** or use the left soft key for its notes.
+After a confirmed copy, the app offers **Delete / Keep** when the original can be safely deleted. Queued or uncertain iCloud creates are not confirmed copies. If a transfer is interrupted, keep the original and check the destination before retrying.
 
-Release notes require internet access. Beta checks only offer newer, versioned prereleases. Android still requires confirmation and permission to install APKs; replacing an APK under an unchanged tag is not detected. Older v1.5-beta installations must first install a newer APK manually because their built-in updater is disabled.
+This is individual-event copying, not whole-calendar migration. Supported device/iCloud series can offer occurrence or series copying; Google transfers copy the selected occurrence. See the limitations below.
 
-## Build from source
+### Export or import a file
 
-Requirements: JDK 17, Android Studio or a compatible Android SDK toolchain, Android SDK Platform 36, and an Android API 29+ target device. Google credentials are only needed for the optional Google integration.
+- **Export an event:** event details > **Share > Export .ics**.
+- **Export a device calendar:** **Calendars > Manage feeds**, then its calendar menu.
+- **Import:** **Calendars > Import / Export > Import from file**, then choose a device calendar and confirm.
+- **Receive:** **Import / Export > Receive via LocalSend**.
 
-```text
+For recurring device events, export one occurrence or the whole series. Verify files arrive and import correctly before removing local events. Importing the same file twice creates additional copies.
+
+Compatible Android sharing apps may accept `.ics` attachments. Text-message sharing sends text, not a calendar file. iPhone AirDrop is not ordinary Android Bluetooth file transfer.
+
+### Send with LocalSend
+
+1. Open [LocalSend](https://localsend.org/) on the other device; no extra APK is needed on the flip phone.
+2. Connect both devices to the same Wi-Fi.
+3. Export from flipcal2 and choose **LocalSend**. Search for the receiver, or enter its IPv4 address and port (default `53317`).
+4. Verify the recipient and accept the transfer on the receiver.
+5. Import into the intended calendar and verify the event before deleting the original.
+
+If discovery fails, refresh LocalSend's **Send** tab on the other device during the search, or use manual IP entry. Only encrypted receivers are supported, but initial discovery does not prove identity: check the recipient, especially on shared networks.
+
+### Companion-phone workflow for a read-only iCal feed
+
+Save a device event while away from your smartphone. When both phones are together, export it with LocalSend, import it into the writable shared calendar on the smartphone, and verify provider sync. Then decide whether to remove the device copy.
+
+Refreshing the iCal subscription will show the provider's event only if that feed includes it. Receiving a file alone does not add it to a calendar.
+
+</details>
+
+## Before you rely on it
+
+The beta adds useful cloud features, but it is not a replacement for a backup of important events. Calendar permissions, provider support, and Android's background restrictions still apply.
+
+<details>
+<summary>Known limits and troubleshooting</summary>
+
+- **Read-only events:** Invitations, complex recurrence, exceptions, unsupported alarms/time zones, and some daylight-saving times cannot safely be edited or converted. Details explain the restriction.
+- **iCloud series:** Existing series edits/deletions affect the whole series. Existing series timing, tags, and reminders cannot be changed here. Single-occurrence deletion and whole-series copying with unsupported exclusions are not offered. Maximum event span: 366 days.
+- **Google series:** Cross-calendar transfers copy a selected occurrence, not the entire remote exception set.
+- **Loading and sync:** One iCloud calendar at a time; bounded occurrence ranges and polling. Uncached ranges can take longer. Background work and notifications may be delayed by Android.
+- **Interrupted copies:** An unconfirmed copy may arrive later. Inspect the destination before retrying to avoid duplicates; originals are kept until safe deletion is available.
+- **Local data:** Device calendars do not automatically sync. Uninstalling or clearing data removes local events and pending changes; export first.
+- **Connectivity:** Check Wi-Fi/mobile data and retry after a Google hostname-lookup failure. Do not clear app data to fix a network problem.
+- **Sync conflicts:** Review iCloud issues instead of repeatedly retrying a write. Lost write permission stops new changes while preserving pending work.
+
+When reporting a problem, share the sanitized status and steps to reproduce, not credentials, calendar URLs, private event details, or broad device logs.
+
+</details>
+
+## Privacy
+
+There is no developer-operated account relay or credential-upload service. Provider authentication uses HTTPS. iCloud credentials are encrypted locally; Google credentials are kept in app-private storage. The beta excludes account preferences and private files from Android backup and device transfer.
+
+<details>
+<summary>Credential storage and security boundaries</summary>
+
+- iCloud uses AES-GCM with a key generated in Android Keystore and no-backup account storage. Public encryption/decryption code and a key alias are not the device's secret key.
+- Google OAuth values and iCal feed data are in app-private preferences, **not Keystore-encrypted storage**. Preference/private-file backup exclusions do not erase older backups or original credentials files saved elsewhere.
+- Local device-event database backup remains available. After a restore, reconnect accounts, re-add feeds, and configure preferences.
+- Apple/Google must receive authentication credentials or tokens over HTTPS. This is different from publishing them in GitHub or an APK.
+- Rooted, compromised, or unlocked phones can weaken Android's protections. This beta is not security-certified.
+- Use an Apple app-specific password; disconnect/revoke provider access when appropriate.
+- Prefer HTTPS feeds. HTTP feeds are not encrypted in transit. CalDAV redirects are restricted to allowed iCloud hosts.
+- Exports intentionally contain event data. Send only to trusted recipients and review sharing destinations.
+- Source snapshots, account checks, and conditional writes help avoid accidental overwrites, but do not eliminate provider outages or concurrent edits on other devices.
+
+</details>
+
+## Contribute
+
+Found a rough edge on your flip phone? [Report an issue](https://github.com/walleye001/flipcal2/issues) with the device, app version, and steps to reproduce. Fixes, testing, and focused pull requests are welcome.
+
+<details>
+<summary>For developers: build, tests, architecture, and release details</summary>
+
+### Build and verify
+
+Requirements: JDK 17, Android SDK Platform 36, and an Android API 29+ device. Google credentials are only needed for optional Google access, configured on the phone.
+
+```powershell
 git clone https://github.com/walleye001/flipcal2.git
-cd flipcal2
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+Set-Location flipcal2
+.\gradlew.bat :app:assembleDebug
+adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-On Windows, use `gradlew.bat assembleDebug` instead. For device compatibility, jailbreak guidance, troubleshooting, and upstream architecture, see the [original project](https://github.com/jevdemon/flip2calendar).
+On macOS/Linux, replace `Set-Location` with `cd`, use `./gradlew`, and use `/` in the APK path.
 
-Public builds embed no Google OAuth client values. Configure optional Google access on the phone under Accounts; do not add credentials to source or build artifacts.
+```powershell
+.\gradlew.bat :app:testDebugUnitTest
+.\gradlew.bat :app:lintDebug
+```
 
-The published beta is a **non-debuggable release build**, signed with the same locally held certificate as v2.0.0 for in-place updates. Maintainer builds can opt into that existing debug signing configuration using `.\gradlew.bat :app:assembleRelease -PsignBetaWithExistingKey`; unsigned release builds remain the default. This is a compatibility choice for the beta, not a production signing-key-management solution. Never commit signing keys or share them with the APK.
+### Code layout
 
-To regenerate the beta's fictional-data app previews on Windows:
+Kotlin sources live under [`app/src/main/java/com/evdeman/flip2calendar/`](app/src/main/java/com/evdeman/flip2calendar/).
+
+| Area | Entry points | Responsibility |
+| --- | --- | --- |
+| Calendar UI | `MainActivity.kt`, `CalendarMarkerColors.kt` | Views, ordering, markers, event details, refresh |
+| Editing and local storage | `EventEditActivity.kt`, `LocalCalendarStore.kt` | Timing, recurrence, D-pad controls, device SQLite data |
+| Accounts and settings | `SetupActivity.kt`, `AuthActivity.kt`, `OptionsActivity.kt` | Google authorization, account setup, preferences |
+| Calendar management | `IcsFeedManagerActivity.kt`, `ICloudManagerUi.kt` | Source groups, selection, calendar creation, sync issues |
+| iCloud | `ICloudAccount.kt`, `ICloudCredentials.kt`, `CalDavClient.kt` | Account encryption, discovery, HTTPS transport |
+| iCloud data and sync | `ICloudStore.kt`, `ICloudSync.kt`, `ICloudDisplay*.kt`, `ICloudEventReader.kt`, `ICalendarCodec.kt` | Queued writes, conflicts, persistent occurrences, parsing |
+| Google and iCal | `GoogleCalendarRepository.kt`, `GoogleCredentials.kt`, `IcsFeedRepository.kt`, `IcsParser.kt` | Provider API, subscription/cache handling |
+| Transfers | `EventTransferFlow.kt`, `IcsImportController.kt`, `IcsExportController.kt`, `LocalSend*.kt` | Copy/delete safeguards, files, local-network transfer |
+| Background and reminders | `CalendarSyncFeedback.kt`, `IcsFeedRefreshService.kt`, `BootReceiver.kt`, `ICloudReminders.kt`, `LocalReminders.kt`, `ReminderReceiver.kt` | Scheduled refresh and notifications |
+| Resources and verification | [`app/src/main/res/`](app/src/main/res/), [`app/src/test/`](app/src/test/), [`app/src/androidTest/`](app/src/androidTest/) | Small-screen layouts, themes, synthetic tests, Android checks |
+
+### Beta release and preview rendering
+
+Public builds embed no Google OAuth client values. Never commit credentials, account exports, private calendar URLs, or signing keys.
+
+The published beta is non-debuggable and uses the existing locally held signing certificate for compatibility with v2.0.0. Maintainers can opt into that configuration with:
+
+```powershell
+.\gradlew.bat :app:assembleRelease -PsignBetaWithExistingKey
+```
+
+Unsigned release builds remain the default. This beta compatibility flag is not a production signing-key-management solution.
+
+Regenerate the fictional-data app previews with:
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest --tests "*ReleasePreviewTest" -PrenderReleasePreviews
 ```
 
-The renderer is skipped during normal tests and never connects to real accounts or reads phone data.
+The renderer is skipped during normal tests and does not use real accounts or phone data. Google's API dependency bundles unused public certificate-test fixtures and a certificate-only truststore; these are not the app's account, encryption, or signing secrets.
 
-## Security and privacy
+### License and fork history
 
-- The app has no developer-operated account relay, telemetry, or credential-upload service. Authentication necessarily sends credentials/tokens to the selected provider over HTTPS; this is different from publishing them in GitHub or an APK.
-- iCloud passwords are encrypted locally using AES-GCM and a key generated in Android Keystore. Keys are not shipped in the repository or APK. Encryption/decryption source code and a key alias are not secret keys and cannot decrypt another installation without access to that installation's key.
-- Calendar caches and queued changes are sensitive local data. A rooted, compromised, or unlocked phone can weaken Android's protections; encryption is not a promise of safety against elevated access or a compromised running app.
-- Google OAuth values and iCal feed data remain in app-private preferences, not Keystore-encrypted storage. Preferences and private files are excluded from Android cloud backup and device transfer; iCloud data uses no-backup storage. Local device-event database backup remains enabled. After a restore, reconnect accounts, re-add feeds, and configure preferences.
-- Use an Apple app-specific password, never your normal Apple Account password. Disconnect/revoke access through the app and provider when appropriate.
-- No real credentials, account exports, private calendar URLs, or device logs belong in contributions, screenshots, issue reports, or release assets. Automated fixtures/previews use fictional data.
-- Google's API dependency bundles public certificate-test fixtures and a CA truststore. These are not account credentials or this installation's encryption/signing keys; they are not used by the app's account flows.
-- Source snapshots, account checks, ETags, and conflict handling reduce accidental overwrites. They do not eliminate provider outages, races on other devices, or all possible duplicate-copy outcomes. Verify transferred events before deleting originals.
-- Exported calendar files and LocalSend transfers deliberately contain event data. Send only to trusted recipients and review sharing destinations. Never use exports as a way to share credentials.
-- Prefer HTTPS iCal feeds. HTTP remains supported for compatible/local feeds and LocalSend, but HTTP feed URLs and contents are not encrypted in transit. Provider sync uses HTTPS. CalDAV redirects are restricted to allowed iCloud hosts, not only the original host.
-- This beta received a source security review and synthetic regression tests, not a formal penetration test or security certification. See [known limits](#known-limits).
+Maintained and extended by [walleye001](https://github.com/walleye001), building on [jevdemon/flip2calendar](https://github.com/jevdemon/flip2calendar).
 
-## Known limits
+MIT; see [LICENSE](LICENSE). The upstream copyright/permission notice is preserved. Third-party dependency licenses apply separately.
 
-- One iCloud calendar at a time; bounded occurrence loading rather than expanding infinite series. New ranges can take longer than cached ones. Background sync is polling and subject to Android network/battery restrictions.
-- iCloud editing remains limited to safely representable events; invitations, exceptions, complex recurrence, unsupported alarms/time zones, and certain daylight-saving times can be view-only. Existing series edits/deletions apply to the whole series. Maximum event span: 366 days.
-- Individual-event transfers only. Google remote series copy as selected occurrences. iCloud series with exclusions cannot be created as complete series here; individual iCloud recurring occurrences cannot be deleted.
-- Unsupported invitations, special provider events, reminders, sub-second timing, and ambiguous timing are rejected rather than silently converted. An interrupted copy may still arrive; inspect the destination before retrying.
-- iCal is read-only, device calendars are local, and Google Calendar still needs browser-based OAuth. Neither KaiOS nor Android below API 29 is supported.
-- Android permissions, exact-alarm restrictions, and battery management can delay notifications. Uninstalling or clearing data removes local events and pending changes; export first.
+Preserve applicable copyright and license notices when contributing or redistributing the app.
 
-## Code layout
-
-Sources below are under `app/src/main/java/com/evdeman/flip2calendar/`.
-
-| Area | Main files | Responsibility |
-| --- | --- | --- |
-| Calendar UI | `MainActivity.kt`, `CalendarMarkerColors.kt` | Day/week/month/agenda, chronological sorting, source markers, details and refresh |
-| Event editing | `EventEditActivity.kt`, `LocalCalendarStore.kt` | Shared timing, recurrence, device SQLite storage, D-pad minute controls |
-| Account/setup UI | `SetupActivity.kt`, `AuthActivity.kt`, `OptionsActivity.kt` | Google browser authorization, Accounts, settings and help |
-| Calendar management | `IcsFeedManagerActivity.kt`, `ICloudManagerUi.kt` | Expandable source groups, selection, calendar creation and sync issues |
-| iCloud account/transport | `ICloudAccount.kt`, `ICloudCredentials.kt`, `CalDavClient.kt` | Device credential encryption, CalDAV discovery and HTTPS requests |
-| iCloud persistence/sync | `ICloudStore.kt`, `ICloudSync.kt` | Resource snapshots, queued writes, ETags, conflict/uncertain handling |
-| iCloud display | `ICloudDisplay.kt`, `ICloudDisplayPersistence.kt`, `ICloudEventReader.kt`, `ICalendarCodec.kt` | Persistent occurrence caches, parsing and safe event representation |
-| Google | `GoogleCalendarRepository.kt`, `GoogleCredentials.kt`, `GoogleExportFlow.kt` | Calendar REST API, cached windows, client-file parsing and calendar export |
-| iCal | `IcsFeedRepository.kt`, `IcsParser.kt`, `IcsExport.kt` | Read-only subscriptions, recurrence expansion, imports/exports |
-| Transfers | `EventTransferFlow.kt`, `IcsExportController.kt`, `IcsImportController.kt` | Available destinations, confirmed-copy prompts and file workflows |
-| Refresh | `CalendarSyncFeedback.kt`, `IcsFeedRefreshService.kt`, `BootReceiver.kt` | All-source feedback and Android-scheduled background work |
-| Reminders | `LocalReminders.kt`, `ICloudReminders.kt`, `ReminderSchedulerService.kt`, `IcsFeedReminderScheduler.kt`, `ReminderAlarmStore.kt`, `ReminderReceiver.kt` | Scheduling, restoring and delivering notifications |
-| LocalSend | `LocalSend*.kt` | Trusted local-network file transfer |
-| D-pad/themes/updates | `SoftKeyBar.kt`, `DpadFocusHighlight.kt`, `CalendarSettings.kt`, `ReleaseVersion.kt` | Navigation, theme preferences and version handling |
-| Layouts/assets | `app/src/main/res/` | Small-screen layouts, 13 themes and source icons |
-| Verification | `app/src/test/`, `app/src/androidTest/` | Synthetic provider/UI tests and isolated Android compatibility checks |
-| Documentation | `README.md`, `CHANGELOG.md`, `docs/images/` | Usage, release changes and fictional-data illustrations |
+</details>
 
 ## Support
 
-Optional support helps maintain flipcal2 and improve multi-calendar syncing. Testing and contributions are always welcome.
+Optional support helps keep flipcal2 maintained. Testing and contributions are always welcome.
 
-## Contributing and license
+---
 
-Please direct fork-specific issues and pull requests to [walleye001/flipcal2](https://github.com/walleye001/flipcal2). Upstream bug reports and fixes may also be useful to the original project.
-
-Maintained and extended by [walleye001](https://github.com/walleye001), building on [jevdemon's original app](https://github.com/jevdemon/flip2calendar).
-
-MIT — see [LICENSE](LICENSE). This beta keeps the existing license and original copyright notice; third-party dependency licenses apply separately. Accurate copyright notices for fork contributions can be added without removing the upstream notice. MIT already requires retaining applicable copyright and permission notices in copies; it does not require prominent app-screen credits or contacting the authors before reuse.
-
-For future releases, [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/FAQ/) is an option for file-level openness, while GPLv3 gives stronger openness requirements for distributed derivatives. A permission-from-both-authors requirement would generally be a custom restrictive license, not normal open source; existing MIT grants cannot be revoked. Check contributor and dependency rights before changing terms. Fork status does not change licensing obligations, and a standalone repository is not required. GitHub [detachment](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/detaching-a-fork) can lose repository metadata. This is general guidance, not legal advice.
+Maintained by [walleye001](https://github.com/walleye001) &middot; Based on [jevdemon's original app](https://github.com/jevdemon/flip2calendar) &middot; [MIT license](LICENSE)
