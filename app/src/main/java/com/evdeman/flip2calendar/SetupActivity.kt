@@ -28,6 +28,9 @@ class SetupActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnRemoteFeeds).setOnClickListener {
             startActivity(Intent(this, IcsFeedManagerActivity::class.java))
         }
+        findViewById<Button>(R.id.btnSetupAccounts).setOnClickListener {
+            startActivity(Intent(this, OptionsActivity::class.java).putExtra(OptionsActivity.EXTRA_OPEN_ACCOUNTS, true))
+        }
 
         // Make the GitHub link clickable
         tvLink.setOnClickListener {

@@ -85,7 +85,7 @@ internal fun googleCalendarColor(item: JSONObject): Int? {
     }
 }
 
-enum class CalendarSource { GOOGLE, LOCAL, ICAL, OTHER }
+enum class CalendarSource { GOOGLE, LOCAL, ICAL, ICLOUD, OTHER }
 
 data class CalendarEvent(
     val title: String,
@@ -110,8 +110,25 @@ data class CalendarEvent(
     val seriesId: String = "",
     val tag: String = "",
     val source: CalendarSource = CalendarSource.OTHER,
-    val markerCalendarId: String? = null
+    val markerCalendarId: String? = null,
+    val occurrenceDateKey: String = dateKey
 )
+
+internal fun calendarOccurrenceDays(event: CalendarEvent, from: LocalDate, through: LocalDate): List<CalendarEvent> {
+    val first = LocalDate.parse(event.occurrenceDateKey)
+    val last = if (event.isAllDay) event.allDayEndDate?.let { LocalDate.parse(it).minusDays(1) } ?: first
+        else event.endMillis?.let {
+            java.time.Instant.ofEpochMilli(it).minusNanos(1).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        }?.coerceAtLeast(first) ?: first
+    var day = maxOf(first, from)
+    val end = minOf(last, through)
+    return buildList {
+        while (day <= end) {
+            add(event.copy(dateKey = day.toString()))
+            day = day.plusDays(1)
+        }
+    }
+}
 
 internal fun visibleCalendarEvents(
     local: List<CalendarEvent>, remote: List<CalendarEvent>, google: List<CalendarEvent>,
@@ -123,7 +140,9 @@ internal fun visibleCalendarEvents(
 }
 
 internal fun orderCalendarEvents(events: List<CalendarEvent>): List<CalendarEvent> =
-    events.sortedWith(compareBy<CalendarEvent> { it.dateKey }.thenBy { if (it.isAllDay) 0 else 1 })
+    events.sortedWith(compareBy<CalendarEvent> { it.dateKey }
+        .thenBy { if (it.isAllDay) 0 else 1 }
+        .thenBy { if (it.isAllDay) 0L else it.startMillis ?: Long.MAX_VALUE })
 
 sealed class ListItem {
     data class DateHeader(val label: String) : ListItem()
@@ -196,6 +215,13 @@ class MainActivity : AppCompatActivity() {
     private var googleEvents = mutableListOf<CalendarEvent>()
     private var remoteEvents = mutableListOf<CalendarEvent>()
     private var localEvents = mutableListOf<CalendarEvent>()
+    private var iCloudEvents = mutableListOf<CalendarEvent>()
+    private var iCloudLoadGeneration = 0
+    private var iCloudLoadJob: Job? = null
+    private var iCloudSyncJob: Job? = null
+    private var iCloudTimer: Job? = null
+    private var iCloudSyncError: String? = null
+    private var iCloudNotice: String? = null
     private var localLoadGeneration = 0
     private var remoteLoadGeneration = 0
     private var userNavigated = false
@@ -291,9 +317,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.mainTitle).visibility = View.GONE
         updateTitle()
 
-        tvOptions.setOnClickListener {
-            optionsLauncher.launch(Intent(this, OptionsActivity::class.java))
-        }
+        tvOptions.setOnClickListener { optionsLauncher.launch(Intent(this, OptionsActivity::class.java)) }
+        dayPanel.setOnClickListener { refreshCalendars() }
+        findViewById<TextView>(R.id.tvSelectedDate).setOnClickListener { refreshCalendars() }
         val openAgenda = intent.getBooleanExtra(OptionsActivity.OPEN_AGENDA, false)
         intent.removeExtra(OptionsActivity.OPEN_AGENDA)
         if (openAgenda || prefs.getBoolean(CalendarSettings.KEY_DEFAULT_AGENDA, false)) {
@@ -448,6 +474,7 @@ class MainActivity : AppCompatActivity() {
                 if (generation != googleLoadGeneration || googleFreshGeneration == generation) return@launch
                 googleEvents.clear()
                 googleEvents.addAll(events)
+                sourceNotices[CalendarSource.GOOGLE] = "Google: ${events.size} cached"
                 combineEvents()
                 renderEvents()
             } catch (e: CancellationException) {
@@ -475,6 +502,8 @@ class MainActivity : AppCompatActivity() {
                 googleFreshGeneration = generation
                 googleEvents.clear()
                 googleEvents.addAll(result.events)
+                sourceNotices[CalendarSource.GOOGLE] = "Google: ${result.events.size} loaded" +
+                    if (result.failures.isEmpty()) "" else "; ${result.failures.size} calendar(s) failed"
                 combineEvents()
                 renderEvents()
                 if (result.failures.isNotEmpty()) {
@@ -490,8 +519,11 @@ class MainActivity : AppCompatActivity() {
                 throw e
             } catch (e: Exception) {
                 if (generation != googleLoadGeneration) return@launch
-                android.util.Log.w("GoogleSync", "Google calendar refresh failed", e)
-                Toast.makeText(this@MainActivity, "Google sync failed: ${e.message}", Toast.LENGTH_LONG).show()
+                val message = googleFailureDescription(e)
+                sourceNotices[CalendarSource.GOOGLE] = message
+                android.util.Log.w("GoogleSync", message)
+                renderLoadDiagnostics()
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -501,6 +533,7 @@ class MainActivity : AppCompatActivity() {
         val (rangeStart, rangeEnd) = viewRange()
         scope.launch {
             try {
+                var failures = 0
                 val parsed = withContext(Dispatchers.IO) {
                     val repository = IcsFeedRepository(this@MainActivity)
                     buildList {
@@ -509,8 +542,11 @@ class MainActivity : AppCompatActivity() {
                                 if (refresh) repository.refresh(feed)
                                 else repository.cached(feed.id)
                                     ?: if (fetchIfMissing) repository.refresh(feed) else null
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
-                                android.util.Log.w("Flip2Cal", "Feed ${feed.name} refresh failed: ${e.message}")
+                                failures++
+                                android.util.Log.w("Flip2Cal", "iCal refresh failed; cached feed kept")
                                 repository.cached(feed.id)
                             }
                             if (ics != null) addAll(
@@ -523,11 +559,16 @@ class MainActivity : AppCompatActivity() {
                 if (generation != remoteLoadGeneration) return@launch
                 remoteEvents.clear()
                 remoteEvents.addAll(parsed)
+                sourceNotices[CalendarSource.ICAL] = "iCal: ${parsed.size} loaded from saved feeds" +
+                    if (failures > 0) "; $failures failed; cache kept" else ""
                 combineEvents()
                 if (allEvents.isNotEmpty()) tvStatus.visibility = View.GONE
                 renderEvents()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (generation != remoteLoadGeneration) return@launch
+                sourceNotices[CalendarSource.ICAL] = "iCal: load failed; cache kept"
                 tvStatus.visibility = View.VISIBLE
                 tvStatus.text = "Remote feed error: ${e.message}"
             }
@@ -608,6 +649,7 @@ class MainActivity : AppCompatActivity() {
         renderEvents()
         loadLocalEvents()
         loadRemoteFeeds(refresh = false, fetchIfMissing = false)
+        loadICloudEvents()
         if (GoogleSettings.enabled(this) && GoogleSettings.connected(this)) {
             fetchCalendarEvents()
         }
@@ -621,6 +663,170 @@ class MainActivity : AppCompatActivity() {
         allEvents.addAll(visibleCalendarEvents(localEvents, remoteEvents, enabledGoogle,
             prefs.getBoolean(CalendarSettings.KEY_SHOW_ICAL_EVENTS, true),
             prefs.getBoolean(CalendarSettings.KEY_SHOW_GOOGLE_EVENTS, true)))
+        if (prefs.getBoolean(CalendarSettings.KEY_SHOW_ICLOUD_EVENTS, true)) allEvents.addAll(iCloudEvents)
+    }
+
+    private var manualRefresh: Job? = null
+    private var feedbackJob: Job? = null
+    private var diagnosticTimer: Job? = null
+    private var diagnosticIndex = 0
+    private var diagnosticsActive = true
+    private var diagnosticShown = emptyMap<CalendarSource, Int>()
+    private val sourceNotices = mutableMapOf<CalendarSource, String>()
+
+    private fun refreshCalendars() {
+        if (manualRefresh?.isActive == true) return
+        val localGeneration = ++localLoadGeneration
+        val remoteGeneration = ++remoteLoadGeneration
+        val googleGeneration = ++googleLoadGeneration
+        val cloudGeneration = ++iCloudLoadGeneration
+        iCloudLoadJob?.cancel()
+        feedbackJob?.cancel()
+        val feedback = findViewById<TextView>(R.id.tvRefreshFeedback)
+        feedback.animate().cancel()
+        feedback.alpha = 1f
+        feedback.text = "Refreshing calendars..."
+        feedback.visibility = View.VISIBLE
+        val (from, through) = viewRange()
+        manualRefresh = scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    refreshCalendarSources(this@MainActivity, from, through, saveGoogleSnapshot = false)
+                }
+                if (localGeneration == localLoadGeneration) result.local?.let { localEvents.clear(); localEvents.addAll(it) }
+                if (remoteGeneration == remoteLoadGeneration) result.feeds?.let { remoteEvents.clear(); remoteEvents.addAll(it) }
+                if (googleGeneration == googleLoadGeneration) result.google?.let { googleEvents.clear(); googleEvents.addAll(it) }
+                if (cloudGeneration == iCloudLoadGeneration) result.cloud?.let { iCloudEvents.clear(); iCloudEvents.addAll(it.events) }
+                sourceNotices.putAll(result.notices)
+                iCloudNotice = result.notices[CalendarSource.ICLOUD]
+                combineEvents()
+                renderEvents()
+                finishRefreshFeedback(if (result.failures.isEmpty()) "Feeds refreshed"
+                    else "Refresh incomplete; check network or sync settings", result.failures.isNotEmpty())
+                if (result.failures.isNotEmpty())
+                    Toast.makeText(this@MainActivity, result.summary, Toast.LENGTH_LONG).show()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                finishRefreshFeedback("Refresh failed; cached events kept", true)
+                android.util.Log.w("CalendarSync", "Manual refresh failed")
+                Toast.makeText(this@MainActivity, feedback.text, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun finishRefreshFeedback(message: String, incomplete: Boolean) {
+        val label = findViewById<TextView>(R.id.tvRefreshFeedback)
+        label.text = message
+        if (!diagnosticsActive) label.visibility = View.GONE
+        else feedbackJob = scope.launch {
+            delay(if (incomplete) 4000 else 2000)
+            label.animate().alpha(0f).setDuration(250).withEndAction { label.visibility = View.GONE }.start()
+        }
+    }
+
+    private fun renderLoadDiagnostics() {
+        val options = listOf(
+            Triple(CalendarSource.LOCAL, CalendarSettings.KEY_SHOW_DEVICE_DIAGNOSTICS, "Device"),
+            Triple(CalendarSource.ICAL, CalendarSettings.KEY_SHOW_ICAL_DIAGNOSTICS, "iCal"),
+            Triple(CalendarSource.GOOGLE, CalendarSettings.KEY_SHOW_GOOGLE_DIAGNOSTICS, "Google"),
+            Triple(CalendarSource.ICLOUD, CalendarSettings.KEY_SHOW_ICLOUD_DIAGNOSTICS, "iCloud")
+        )
+        val messages = options.filter { prefs.getBoolean(it.second, false) }.map { (source, _, name) ->
+            val notice = if (source == CalendarSource.ICLOUD) iCloudNotice else sourceNotices[source]
+            "${notice ?: "$name: ready"}; ${diagnosticShown[source] ?: 0} shown"
+        }
+        val label = findViewById<TextView>(R.id.tvLoadDiagnostics)
+        label.visibility = if (messages.isEmpty()) View.GONE else View.VISIBLE
+        if (messages.isNotEmpty()) label.text = messages[diagnosticIndex % messages.size] +
+            if (messages.size > 1) " (${diagnosticIndex % messages.size + 1}/${messages.size})" else ""
+        if (messages.size <= 1 || !diagnosticsActive) {
+            diagnosticTimer?.cancel()
+            diagnosticTimer = null
+        } else if (diagnosticTimer?.isActive != true) {
+            diagnosticTimer = scope.launch {
+                while (isActive) {
+                    delay(4000)
+                    diagnosticIndex = (diagnosticIndex + 1) % messages.size
+                    renderLoadDiagnostics()
+                }
+            }
+        }
+    }
+
+    private fun loadICloudEvents() {
+        val generation = ++iCloudLoadGeneration
+        val (start, end) = viewRange()
+        iCloudLoadJob?.cancel()
+        iCloudNotice = "iCloud: loading saved events..."
+        renderEvents()
+        iCloudLoadJob = scope.launch {
+            try {
+                val account = ICloudAccount.get(this@MainActivity)
+                val (state, saved) = withContext(Dispatchers.IO) {
+                    account.state() to account.cachedDisplay(start, end)
+                }
+                if (generation != iCloudLoadGeneration) return@launch
+                if (saved != null) {
+                    iCloudEvents.clear()
+                    iCloudEvents.addAll(saved.events)
+                    combineEvents()
+                    renderEvents()
+                }
+                val display = withContext(Dispatchers.IO) {
+                    state?.let { account.display(it, start, end) }
+                }
+                if (generation != iCloudLoadGeneration) return@launch
+                iCloudEvents.clear()
+                if (display != null) iCloudEvents.addAll(display.events)
+                if (state == null) iCloudSyncError = null
+                iCloudNotice = when {
+                    state == null -> null
+                    state.selected == null -> "iCloud: select a calendar in calendar settings"
+                    else -> buildList {
+                        add("${state.events.count { it.localData != null }} saved")
+                        add("${display?.events?.size ?: 0} in loaded range")
+                        iCloudSyncError?.let { add("sync failed: $it") }
+                        if (state.pending > 0) add("${state.pending} pending")
+                        if (state.events.any { it.error == "CONFLICT" }) add("conflicts")
+                        if (state.events.any { it.error == "UNCERTAIN" }) add("uncertain changes")
+                        if (display != null && display.unsupported > 0) add("${display.unsupported} events not displayed")
+                        if (display != null && display.viewOnly > 0) add("${display.viewOnly} view-only")
+                    }.takeIf { it.isNotEmpty() }?.joinToString(prefix = "iCloud: ", separator = "; ")
+                }
+                combineEvents()
+                renderEvents()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (generation != iCloudLoadGeneration) return@launch
+                android.util.Log.e("ICloudDisplay", "Could not refresh saved iCloud calendar data")
+                iCloudNotice = "iCloud: could not refresh saved calendar data"
+                combineEvents()
+                renderEvents()
+            }
+        }
+    }
+
+    private fun syncICloud(notifyFailure: Boolean = false) {
+        if (iCloudSyncJob?.isActive == true) return
+        iCloudSyncJob = scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val account = ICloudAccount.get(this@MainActivity)
+                    if (account.state()?.selected != null) account.sync()
+                }
+                iCloudSyncError = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                iCloudSyncError = (e as? ICloudSyncFailure)?.safeDescription ?: "unexpected error"
+                android.util.Log.w("ICloudSync", "iCloud sync failed: $iCloudSyncError")
+                if (notifyFailure) Toast.makeText(this@MainActivity, "iCloud sync failed: $iCloudSyncError",
+                    Toast.LENGTH_LONG).show()
+            }
+            loadICloudEvents()
+        }
     }
 
     private fun loadLocalEvents() {
@@ -745,6 +951,10 @@ class MainActivity : AppCompatActivity() {
         if (items.isEmpty()) tvStatus.text = if (viewMode != CalendarView.AGENDA) "No events on $selectedDay" else "No events in the next $daysAhead days"
         else if (viewMode == CalendarView.AGENDA && filtered.none { it.dateKey >= todayKey }) tvStatus.text = "No upcoming events; scroll up for history"
         else if (viewMode == CalendarView.AGENDA && tvStatus.visibility == View.VISIBLE) tvStatus.text = "No events today"
+        diagnosticShown = (if (monthMode) allEvents.filter {
+            (showHolidays || !it.isHoliday) && (!hideFuture || it.dateKey <= todayKey)
+        } else filtered).groupingBy { it.source }.eachCount()
+        renderLoadDiagnostics()
         val adapter = object : ArrayAdapter<ListItem>(this, 0, items) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 return when (val item = items[position]) {
@@ -781,6 +991,11 @@ class MainActivity : AppCompatActivity() {
                         val tvTime = TextView(context)
                         tvTime.text = if (item.event.isAllDay) "All day"
                         else "${item.event.startTime} – ${item.event.endTime}"
+                        tvTime.append(when (item.event.source) {
+                            CalendarSource.ICLOUD -> " · iCloud"
+                            CalendarSource.ICAL -> " · iCal"
+                            else -> ""
+                        })
                         tvTime.setTextColor(themeColor(context, R.attr.calendarTextMuted))
                         tvTime.textSize = 16f
                         tvTime.isFocusable = false
@@ -850,6 +1065,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (::softKeys.isInitialized && softKeys.dispatch(event)) return true
+        if (::dayPanel.isInitialized && (dayPanel.isFocused ||
+                findViewById<View>(R.id.tvSelectedDate).isFocused) &&
+            event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) refreshCalendars()
+            return true
+        }
         if (::dayPanel.isInitialized && viewMode in listOf(CalendarView.DAY, CalendarView.WEEK) &&
             (dayPanel.hasFocus() || listView.hasFocus()) &&
             event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)) {
@@ -895,6 +1116,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun showEventDetail(event: CalendarEvent) {
         val msg = buildString {
+            val lastDate = if (event.isAllDay) event.allDayEndDate?.let { LocalDate.parse(it).minusDays(1) }
+                else event.endMillis?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
+            if (lastDate != null && lastDate.toString() != event.occurrenceDateKey)
+                appendLine("${event.occurrenceDateKey} – $lastDate")
             if (event.isAllDay) {
                 appendLine("All day")
             } else {
@@ -910,29 +1135,30 @@ class MainActivity : AppCompatActivity() {
             }
             appendLine(event.calendarName)
         }
+        val checkReadOnly = event.source == CalendarSource.ICLOUD && event.isReadOnly
         val builder = android.app.AlertDialog.Builder(this)
             .setTitle(EmojiTags.title(event.title, event.tag))
-            .setMessage(msg)
+            .setMessage(if (checkReadOnly) "$msg\nRead only: checking editing restrictions..." else msg)
             .setNeutralButton("Share") { _, _ ->
-                androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Share event")
-                    .setItems(arrayOf("Export .ics", "Share text", "Export to Google")) { _, choice ->
-                        if (choice == 0) {
-                            if (event.calendarId.startsWith(LocalCalendarStore.PREFIX))
-                                exporter.event(event.eventId, LocalDate.parse(event.dateKey))
-                            else exporter.external(event)
-                        } else if (choice == 1) {
-                            val share = Intent(Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, "${EmojiTags.title(event.title, event.tag)}\n${event.dateKey}\n$msg")
-                            try {
-                                startActivity(Intent.createChooser(share, "Share event"))
-                            } catch (e: android.content.ActivityNotFoundException) {
-                                Toast.makeText(this, "No app available to share", Toast.LENGTH_LONG).show()
-                            }
-                        } else GoogleExportFlow(this) {
-                            loadLocalEvents()
-                            fetchCalendarEvents()
-                        }.event(event)
-                    }.setNegativeButton("Cancel", null).create().showWithDpadFocusHighlight()
+                EventTransferFlow(this) {
+                    loadLocalEvents()
+                    fetchCalendarEvents()
+                    loadICloudEvents()
+                }.share(event,
+                    export = {
+                        if (event.calendarId.startsWith(LocalCalendarStore.PREFIX))
+                            exporter.event(event.eventId, LocalDate.parse(event.occurrenceDateKey))
+                        else exporter.external(event)
+                    },
+                    text = {
+                        val share = Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, "${EmojiTags.title(event.title, event.tag)}\n${event.dateKey}\n$msg")
+                        try {
+                            startActivity(Intent.createChooser(share, "Share event"))
+                        } catch (e: android.content.ActivityNotFoundException) {
+                            Toast.makeText(this, "No app available to share", Toast.LENGTH_LONG).show()
+                        }
+                    })
             }
             .setNegativeButton("Close") { d, _ -> d.dismiss() }
         if (!event.isReadOnly) {
@@ -943,18 +1169,35 @@ class MainActivity : AppCompatActivity() {
                         event.eventId,
                         event.calendarId,
                         event.title,
-                        event.dateKey,
+                        event.occurrenceDateKey,
                         event.startTime,
                         event.endTime,
                         event.isAllDay,
                         event.isRecurring,
                         event.location,
                         event.description,
-                        event.tag
+                        event.tag,
+                        event.startMillis,
+                        event.endMillis,
+                        event.allDayEndDate
                     )
             }
         }
-        builder.create().showWithDpadFocusHighlight()
+        val dialog = builder.create()
+        dialog.showWithDpadFocusHighlight()
+        if (checkReadOnly) scope.launch {
+            try {
+                val reason = withContext(Dispatchers.IO) {
+                    ICloudAccount.get(this@MainActivity).readOnlyReason(event.eventId)
+                } ?: "The saved view is out of date. Refresh the calendar and reopen this event"
+                if (dialog.isShowing) dialog.setMessage("$msg\nRead only: $reason")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (dialog.isShowing) dialog.setMessage(
+                    "$msg\nCould not check editing restrictions. Refresh the calendar and try again.")
+            }
+        }
     }
 
     private fun todayDateStr(): String {
@@ -974,9 +1217,20 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!::prefs.isInitialized) return
+        diagnosticsActive = true
+        renderLoadDiagnostics()
         refreshDisplayedDay()
         loadLocalEvents()
         loadRemoteFeeds(refresh = false, fetchIfMissing = false)
+        loadICloudEvents()
+        syncICloud()
+        iCloudTimer?.cancel()
+        iCloudTimer = scope.launch {
+            while (isActive) {
+                delay(15 * 60 * 1000L)
+                syncICloud()
+            }
+        }
         if (!firstResume) {
             if (GoogleSettings.enabled(this) && GoogleSettings.connected(this)) {
                 combineEvents()
@@ -991,6 +1245,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
         firstResume = false
+    }
+
+    override fun onPause() {
+        diagnosticsActive = false
+        diagnosticTimer?.cancel()
+        diagnosticTimer = null
+        feedbackJob?.cancel()
+        findViewById<TextView>(R.id.tvRefreshFeedback).apply {
+            animate().cancel()
+            visibility = View.GONE
+        }
+        iCloudTimer?.cancel()
+        iCloudTimer = null
+        super.onPause()
     }
 
     private fun scheduleReminders() {

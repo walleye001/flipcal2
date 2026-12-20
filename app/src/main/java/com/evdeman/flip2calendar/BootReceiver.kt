@@ -20,6 +20,11 @@ class BootReceiver : BroadcastReceiver() {
                     LocalReminders.reschedule(context.applicationContext)
                 } catch (e: Exception) {
                     Log.e("LocalReminders", "Could not restore local reminders after reboot", e)
+                }
+                try {
+                    ICloudReminders.restore(context.applicationContext)
+                } catch (_: Exception) {
+                    Log.w("ICloudReminders", "Could not restore iCloud reminders after reboot")
                 } finally {
                     pending.finish()
                 }

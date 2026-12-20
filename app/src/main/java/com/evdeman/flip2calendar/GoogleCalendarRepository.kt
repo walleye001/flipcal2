@@ -128,6 +128,23 @@ internal class GoogleCalendarRepository(
     fun cachedCalendars(): List<CalendarInfo> =
         parseCalendars(JSONArray(cache.getString(CALENDARS, "[]") ?: "[]"))
 
+    fun createCalendar(name: String): CalendarInfo = synchronized(lock) {
+        require(name.isNotBlank()) { "Enter a calendar name" }
+        val generation = GoogleSettings.generation(app)
+        val created = request("https://www.googleapis.com/calendar/v3/calendars",
+            JSONObject().put("summary", name.trim()).put("timeZone", ZoneId.systemDefault().id))
+        val id = created.getString("id")
+        check(id.isNotBlank()) { "Calendar creation was not confirmed; refresh calendars before trying again" }
+        created.put("accessRole", "owner")
+        GoogleSettings.ifCurrent(app, generation) {
+            val items = JSONArray(cache.getString(CALENDARS, "[]") ?: "[]")
+            items.put(created)
+            if (!cache.edit().putString(CALENDARS, items.toString()).commit())
+                throw IOException("Calendar created, but its local list could not be saved. Refresh calendars.")
+        }
+        parseCalendars(JSONArray().put(created)).single()
+    }
+
     private fun parseCalendars(items: JSONArray): List<CalendarInfo> = buildList {
         for (i in 0 until items.length()) {
             val item = items.getJSONObject(i)
@@ -210,12 +227,12 @@ internal class GoogleCalendarRepository(
                     val event = parseEvent(items.getJSONObject(j), id, name,
                         if (calendar.isNull("color")) null else calendar.getInt("color"),
                         calendar.getBoolean("readOnly"))
-                    if (event.dateKey >= start.toString() && event.dateKey <= end.toString()) add(event)
+                    addAll(calendarOccurrenceDays(event, start, end))
                 }
             }
         }
 
-    private fun parseEvent(item: JSONObject, calendarId: String, name: String, color: Int?, readOnly: Boolean): CalendarEvent {
+    internal fun parseEvent(item: JSONObject, calendarId: String, name: String, color: Int?, readOnly: Boolean): CalendarEvent {
         val start = item.optJSONObject("start") ?: throw IOException("Google event has no start")
         val end = item.optJSONObject("end") ?: throw IOException("Google event has no end")
         val allDay = start.has("date")
@@ -267,15 +284,24 @@ internal class GoogleCalendarRepository(
         return result
     }
 
-    fun request(url: String, body: JSONObject? = null): JSONObject = synchronized(lock) {
+    fun request(url: String, body: JSONObject? = null, method: String = if (body == null) "GET" else "POST",
+                ifMatch: String? = null, expectedGeneration: Long? = null): JSONObject = synchronized(lock) {
         check(GoogleSettings.enabled(app)) { "Google sync is off" }
-        val generation = GoogleSettings.generation(app)
-        var token = prefs.getString(MainActivity.KEY_ACCESS_TOKEN, null)
-            ?.takeIf { it.isNotBlank() } ?: throw IOException("Google Calendar needs sign-in")
+        val generation = expectedGeneration ?: GoogleSettings.generation(app)
+        var token = GoogleSettings.ifCurrent(app, generation) {
+            prefs.getString(MainActivity.KEY_ACCESS_TOKEN, null)
+                ?.takeIf { it.isNotBlank() } ?: throw IOException("Google Calendar needs sign-in")
+        }
         fun execute(): Pair<Int, String> {
             val builder = Request.Builder().url(url).header("Authorization", "Bearer $token")
-            if (body != null) builder.post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-            val response = execute(builder.build())
+            ifMatch?.let { builder.header("If-Match", it) }
+            builder.method(method, body?.toString()?.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            val response = try {
+                execute(builder.build())
+            } catch (e: IOException) {
+                android.util.Log.w("GoogleSync", googleFailureDescription(e))
+                throw e
+            }
             return response.code to response.body
         }
         var response = execute()

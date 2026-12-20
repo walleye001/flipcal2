@@ -81,6 +81,7 @@
             android:layout_weight="0" android:padding="0dp" android:text="‹" />
         <TextView android:id="@+id/tvSelectedDate" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center"
+            android:focusable="true" android:clickable="true" android:contentDescription="Date; press OK to refresh calendars"
             android:textColor="?attr/calendarTextPrimary" android:textSize="14sp" />
         <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnNextDay" style="@style/CalendarToolbarItem" android:layout_width="44dp"
             android:layout_height="40dp" android:minWidth="0dp" android:minHeight="0dp"
@@ -116,6 +117,14 @@
             android:drawSelectorOnTop="true" android:listSelector="?attr/calendarDropdownSelector"
             android:focusable="true" />
     </LinearLayout>
+
+    <TextView android:id="@+id/tvRefreshFeedback" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textSize="12sp" android:padding="4dp"
+        android:textColor="?attr/calendarTextMuted" android:visibility="gone" android:maxLines="2" />
+    <TextView android:id="@+id/tvLoadDiagnostics" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textSize="12sp" android:padding="4dp"
+        android:textColor="?attr/calendarTextMuted" android:visibility="gone" android:maxLines="2"
+        android:ellipsize="end" />
 
     <TextView
         android:id="@+id/tvStatus"

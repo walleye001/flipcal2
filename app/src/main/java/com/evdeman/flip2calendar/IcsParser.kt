@@ -112,17 +112,12 @@ object IcsParser {
                 val end = endProp?.let(::parseDateValue)
                 require(endProp == null || end != null) { "Invalid event end" }
                 val endLocal = end?.instant?.atZone(ZoneId.systemDefault())
-                if (allDay) {
-                    require(endLocal == null || endLocal.toLocalDate() == startLocal.toLocalDate().plusDays(1)) {
-                        "Multi-day events cannot be imported without losing information"
-                    }
-                } else {
-                    require(endLocal != null && endLocal.toLocalDate() == startLocal.toLocalDate() &&
-                        endLocal.toLocalTime() > startLocal.toLocalTime()) {
-                        "Timed events must end on the same day"
-                    }
-                    require(startLocal.second == 0 && endLocal.second == 0) { "Seconds in event times are not supported" }
+                require(endProp == null || allDay ==
+                    (endProp.params["VALUE"].equals("DATE", true) || !endProp.value.contains("T"))) {
+                    "Event start and end must use the same date type"
                 }
+                require(if (allDay) endLocal == null || endLocal.toLocalDate() > startLocal.toLocalDate()
+                    else endLocal != null && endLocal > startLocal) { "Event end must be after its start" }
                 val rule = prop("RRULE")?.value
                 val recurrence = if (rule == null) "" else {
                     val match = Regex("(?i)^FREQ=(WEEKLY|MONTHLY|YEARLY)$").matchEntire(rule)
@@ -168,7 +163,10 @@ object IcsParser {
                     if (allDay) 0 else minute(startLocal), if (allDay) 0 else minute(endLocal!!),
                     allDay, unescapeText(prop("LOCATION")?.value ?: ""),
                     unescapeText(prop("DESCRIPTION")?.value ?: ""), tag,
-                    recurrence, reminders, excluded)
+                    recurrence, reminders, excluded,
+                    if (allDay) endLocal?.toLocalDate()?.minusDays(1) ?: startLocal.toLocalDate()
+                    else endLocal!!.toLocalDate(),
+                    if (allDay) 0 else startLocal.second, if (allDay) 0 else endLocal!!.second)
             }
     }
 

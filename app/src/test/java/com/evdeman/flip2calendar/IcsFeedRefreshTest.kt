@@ -43,4 +43,18 @@ class IcsFeedRefreshTest {
             { _, _ -> throw AssertionError("Interruption must not be swallowed") }
         )
     }
+
+    @Test
+    fun providerFailuresDoNotPreventLaterProviders() {
+        val calls = mutableListOf<String>()
+        refreshProvider({ calls.add("feeds"); throw IOException("offline") }, { calls.add("failed") })
+        refreshProvider({ calls.add("google") }, { throw AssertionError() })
+        refreshProvider({ calls.add("icloud"); throw IOException("sensitive") }, { calls.add("icloud failed") })
+        assertEquals(listOf("feeds", "failed", "google", "icloud", "icloud failed"), calls)
+    }
+
+    @Test(expected = InterruptedException::class)
+    fun providerInterruptionIsPropagated() {
+        refreshProvider({ throw InterruptedException() }, { throw AssertionError() })
+    }
 }

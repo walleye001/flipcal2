@@ -2,7 +2,6 @@ package com.evdeman.flip2calendar
 
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -15,20 +14,21 @@ internal object IcsExport {
         val lines = mutableListOf("BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//flipcal2//EN",
             "CALSCALE:GREGORIAN", "X-WR-CALNAME:${escape(calendarName)}")
         for (event in events) {
+            event.validateTiming()
             lines += "BEGIN:VEVENT"
             lines += "UID:${escape(event.id)}@flipcal2.local"
             lines += "DTSTAMP:${utcDateTime.format(timestamp)}"
             if (event.allDay) {
                 lines += "DTSTART;VALUE=DATE:${dateFormat.format(event.date)}"
-                lines += "DTEND;VALUE=DATE:${dateFormat.format(event.date.plusDays(1))}"
+                lines += "DTEND;VALUE=DATE:${dateFormat.format(event.endDate.plusDays(1))}"
             } else {
-                lines += "DTSTART:${localDateTime.format(event.date.atTime(time(event.startMinutes)))}"
-                lines += "DTEND:${localDateTime.format(event.date.atTime(time(event.endMinutes)))}"
+                lines += "DTSTART:${localDateTime.format(event.startAt())}"
+                lines += "DTEND:${localDateTime.format(event.endAt())}"
             }
             if (event.recurrence.isNotEmpty()) lines += "RRULE:FREQ=${event.recurrence}"
             for (excluded in event.excludedDates.sorted()) {
                 lines += if (event.allDay) "EXDATE;VALUE=DATE:${dateFormat.format(excluded)}"
-                    else "EXDATE:${localDateTime.format(excluded.atTime(time(event.startMinutes)))}"
+                    else "EXDATE:${localDateTime.format(event.startAt(excluded))}"
             }
             lines += "SUMMARY:${escape(EmojiTags.title(event.title, event.tag))}"
             if (event.tag.isNotEmpty()) lines += "X-FLIPCAL2-TITLE:${escape(event.title)}"
@@ -47,7 +47,8 @@ internal object IcsExport {
     }
 
     fun occurrence(event: LocalEvent, date: LocalDate): LocalEvent =
-        event.copy(id = "${event.id}-$date", date = date, recurrence = "", excludedDates = emptySet())
+        event.copy(id = "${event.id}-$date", date = date, endDate = event.endAt(date).toLocalDate()
+            .let { if (event.allDay) it.minusDays(1) else it }, recurrence = "", excludedDates = emptySet())
 
     fun external(event: CalendarEvent, timestamp: Instant = Instant.now()): String {
         val lines = mutableListOf("BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//flipcal2//EN",
@@ -55,7 +56,7 @@ internal object IcsExport {
             "UID:${reminderKey("${event.calendarId}\u0000${event.eventId}\u0000${event.dateKey}")}@flipcal2.local",
             "DTSTAMP:${utcDateTime.format(timestamp)}")
         if (event.isAllDay) {
-            val date = LocalDate.parse(event.dateKey)
+            val date = LocalDate.parse(event.occurrenceDateKey)
             val end = event.allDayEndDate?.takeIf { it.isNotEmpty() }?.let(LocalDate::parse) ?: date.plusDays(1)
             lines += "DTSTART;VALUE=DATE:${dateFormat.format(date)}"
             lines += "DTEND;VALUE=DATE:${dateFormat.format(end)}"
@@ -78,8 +79,6 @@ internal object IcsExport {
         lines += listOf("END:VEVENT", "END:VCALENDAR")
         return lines.joinToString("") { fold(it) + "\r\n" }
     }
-
-    private fun time(minutes: Int): LocalTime = LocalTime.of(minutes / 60, minutes % 60)
 
     private fun escape(value: String): String = value.replace("\\", "\\\\")
         .replace("\r\n", "\n").replace('\r', '\n').replace("\n", "\\n")

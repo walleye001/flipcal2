@@ -13,7 +13,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -23,6 +22,7 @@ internal object GoogleExport {
     private val date = DateTimeFormatter.BASIC_ISO_DATE
 
     fun local(event: LocalEvent, occurrence: LocalDate?): JSONObject {
+        event.validateTiming()
         require(occurrence == null || localOccurrences(event, occurrence, occurrence).isNotEmpty()) {
             "The selected occurrence no longer exists"
         }
@@ -31,18 +31,17 @@ internal object GoogleExport {
         val payload = common(event.title, event.location, event.description, event.tag)
         if (event.allDay) {
             payload.put("start", JSONObject().put("date", day.toString()))
-            payload.put("end", JSONObject().put("date", day.plusDays(1).toString()))
+            payload.put("end", JSONObject().put("date", event.endAt(day).toLocalDate().toString()))
         } else {
-            fun at(minutes: Int) = day.atTime(LocalTime.of(minutes / 60, minutes % 60)).format(googleDateTime)
-            payload.put("start", JSONObject().put("dateTime", at(event.startMinutes)).put("timeZone", zone.id))
-            payload.put("end", JSONObject().put("dateTime", at(event.endMinutes)).put("timeZone", zone.id))
+            payload.put("start", JSONObject().put("dateTime", event.startAt(day).format(googleDateTime)).put("timeZone", zone.id))
+            payload.put("end", JSONObject().put("dateTime", event.endAt(day).format(googleDateTime)).put("timeZone", zone.id))
         }
         if (occurrence == null && event.recurrence.isNotEmpty()) {
             val recurrence = JSONArray().put("RRULE:FREQ=${event.recurrence}")
             if (event.excludedDates.isNotEmpty()) {
                 val excluded = event.excludedDates.sorted().joinToString(",") {
                     if (event.allDay) it.format(date)
-                    else it.atTime(LocalTime.of(event.startMinutes / 60, event.startMinutes % 60)).format(dateTime)
+                    else event.startAt(it).format(dateTime)
                 }
                 recurrence.put(if (event.allDay) "EXDATE;VALUE=DATE:$excluded" else "EXDATE;TZID=${zone.id}:$excluded")
             }
@@ -57,7 +56,7 @@ internal object GoogleExport {
         val payload = common(event.title, event.location, event.description, event.tag)
         val start = event.startMillis
         if (event.isAllDay) {
-            val day = LocalDate.parse(event.dateKey)
+            val day = LocalDate.parse(event.occurrenceDateKey)
             val end = event.allDayEndDate?.let(LocalDate::parse) ?: day.plusDays(1)
             require(end > day) { "Event end date is invalid" }
             payload.put("start", JSONObject().put("date", day.toString()))

@@ -229,9 +229,16 @@ class ThemeScreenTest {
             val controller = Robolectric.buildActivity(IcsFeedManagerActivity::class.java).setup()
             val activity = controller.get()
             val list = activity.findViewById<ListView>(R.id.lvFeeds)
+            fun title(position: Int): String {
+                val row = list.adapter.getView(position, null, list) as LinearLayout
+                return ((row.getChildAt(1) as LinearLayout).getChildAt(0) as TextView).text.toString()
+            }
+            val header = (0 until list.adapter.count).first { title(it).contains("iCal feeds") }
+            list.performItemClick(list.adapter.getView(header, null, list), header, header.toLong())
             val surface = themeColor(activity, R.attr.calendarSurface)
             val selected = themeColor(activity, R.attr.calendarSelection)
-            for (position in 1..2) {
+            for (name in listOf("Enabled", "Disabled")) {
+                val position = (0 until list.adapter.count).first { title(it) == name }
                 val row = list.adapter.getView(position, null, list) as LinearLayout
                 val checkbox = (row.getChildAt(0) as android.widget.FrameLayout).getChildAt(0) as TextView
                 val texts = row.getChildAt(1) as LinearLayout

@@ -1,6 +1,7 @@
 package com.evdeman.flip2calendar
 
 import android.graphics.Typeface
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
@@ -19,6 +20,9 @@ class IcsFeedManagerActivity : AppCompatActivity() {
     companion object {
         private val googleSettingsExecutor = Executors.newSingleThreadExecutor()
         private const val GOOGLE_EXPANDED = "google_expanded"
+        private const val ICLOUD_EXPANDED = "icloud_expanded"
+        private const val DEVICE_EXPANDED = "device_expanded"
+        private const val ICAL_EXPANDED = "ical_expanded"
     }
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -27,23 +31,41 @@ class IcsFeedManagerActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private lateinit var exporter: IcsExportController
     private lateinit var softKeys: SoftKeyBar
+    private lateinit var iCloudManager: ICloudManagerUi
     private var googleCalendars: List<CalendarInfo> = emptyList()
     private var googleLoad: Job? = null
     private var rows: List<CalendarRow> = emptyList()
     private var googleExpanded = false
+    private var iCloudExpanded = false
+    private var deviceExpanded = false
+    private var icalExpanded = false
+    private var iCloudState: ICloudAccountState? = null
+    private var iCloudLoad: Job? = null
+    private var syncJob: Job? = null
 
     private sealed class CalendarRow {
+        object DeviceGroup : CalendarRow()
         data class Device(val calendar: LocalCalendar) : CalendarRow()
+        object AddDevice : CalendarRow()
+        object FeedGroup : CalendarRow()
         data class Feed(val feed: IcsFeed) : CalendarRow()
+        object AddFeed : CalendarRow()
         object GoogleAccount : CalendarRow()
-        object GoogleAccountSettings : CalendarRow()
+        object GoogleSetup : CalendarRow()
         data class Google(val calendar: CalendarInfo) : CalendarRow()
+        object ICloudAccount : CalendarRow()
+        object ICloudSetup : CalendarRow()
+        object ChooseICloud : CalendarRow()
+        data class ICloud(val calendar: DavCalendar) : CalendarRow()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         CalendarSettings.applyTheme(this)
         super.onCreate(savedInstanceState)
         googleExpanded = savedInstanceState?.getBoolean(GOOGLE_EXPANDED) ?: false
+        iCloudExpanded = savedInstanceState?.getBoolean(ICLOUD_EXPANDED) ?: false
+        deviceExpanded = savedInstanceState?.getBoolean(DEVICE_EXPANDED) ?: false
+        icalExpanded = savedInstanceState?.getBoolean(ICAL_EXPANDED) ?: false
         exporter = IcsExportController(this)
         setContentView(R.layout.activity_ics_feeds)
         installDpadFocusHighlight()
@@ -51,20 +73,36 @@ class IcsFeedManagerActivity : AppCompatActivity() {
         list = findViewById(R.id.lvFeeds)
         status = findViewById(R.id.tvFeedStatus)
         softKeys = SoftKeyBar(this)
+        iCloudManager = ICloudManagerUi(this, scope, ICloudAccount.get(this)) {
+            status.text = it
+            setResult(RESULT_OK)
+            loadICloudState()
+        }
         softKeys.set("Back", { finish() }, "Add", { findViewById<Button>(R.id.btnAddFeed).performClick() })
 
         findViewById<Button>(R.id.btnAddFeed).setOnClickListener { showAddMenu() }
         findViewById<Button>(R.id.btnRefreshFeeds).setOnClickListener { refreshAll() }
         list.setOnItemClickListener { _, _, position, _ ->
             when (val row = rows.getOrNull(position)) {
+                CalendarRow.DeviceGroup -> { deviceExpanded = !deviceExpanded; refreshList(position) }
                 is CalendarRow.Device -> showLocalCalendarActions(row.calendar)
+                CalendarRow.AddDevice -> editLocalCalendar(null)
+                CalendarRow.FeedGroup -> { icalExpanded = !icalExpanded; refreshList(position) }
                 is CalendarRow.Feed -> showFeedActions(row.feed)
+                CalendarRow.AddFeed -> showFeedDialog(null)
                 CalendarRow.GoogleAccount -> {
                     googleExpanded = !googleExpanded
                     refreshList(position)
                 }
-                CalendarRow.GoogleAccountSettings -> showGoogleActions()
+                CalendarRow.GoogleSetup, CalendarRow.ICloudSetup ->
+                    startActivity(Intent(this, OptionsActivity::class.java).putExtra(OptionsActivity.EXTRA_OPEN_ACCOUNTS, true))
                 is CalendarRow.Google -> showGoogleCalendarActions(row.calendar)
+                CalendarRow.ICloudAccount -> {
+                    iCloudExpanded = !iCloudExpanded
+                    refreshList(position)
+                }
+                CalendarRow.ChooseICloud -> iCloudManager.openCalendar()
+                is CalendarRow.ICloud -> iCloudManager.openCalendar()
                 null -> Unit
             }
         }
@@ -74,22 +112,108 @@ class IcsFeedManagerActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         loadGoogleCalendars()
+        loadICloudState()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean(GOOGLE_EXPANDED, googleExpanded)
+        outState.putBoolean(ICLOUD_EXPANDED, iCloudExpanded)
+        outState.putBoolean(DEVICE_EXPANDED, deviceExpanded)
+        outState.putBoolean(ICAL_EXPANDED, icalExpanded)
         super.onSaveInstanceState(outState)
+    }
+
+    private fun loadICloudState() {
+        iCloudLoad?.cancel()
+        iCloudLoad = scope.launch {
+            try {
+                iCloudState = withContext(Dispatchers.IO) { ICloudAccount.get(this@IcsFeedManagerActivity).state() }
+                refreshList()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                status.text = "Could not load iCloud account status"
+            }
+        }
     }
 
     private fun showAddMenu() {
         AlertDialog.Builder(this).setTitle("Add calendar")
-            .setItems(arrayOf("iCal feed", "Device calendar", "Google setup")) { _, index ->
+            .setItems(arrayOf("iCal feed", "Device calendar", "Google calendar", "iCloud calendar")) { _, index ->
                 when (index) {
                     0 -> showFeedDialog(null)
                     1 -> editLocalCalendar(null)
-                    2 -> SetupActivity.start(this)
+                    2 -> showProviderCalendarMenu(false)
+                    3 -> showProviderCalendarMenu(true)
                 }
             }.setNegativeButton("Cancel", null).create().showWithDpadFocusHighlight()
+    }
+
+    private fun showProviderCalendarMenu(iCloud: Boolean) {
+        val connected = if (iCloud) iCloudState != null else GoogleSettings.connected(this)
+        if (!connected) {
+            startActivity(Intent(this, OptionsActivity::class.java)
+                .putExtra(OptionsActivity.EXTRA_OPEN_ACCOUNTS, true)
+                .putExtra(OptionsActivity.EXTRA_ACCOUNT_PROVIDER, if (iCloud) "icloud" else "google"))
+            return
+        }
+        if (!iCloud && !GoogleSettings.enabled(this)) {
+            Toast.makeText(this, "Turn Google sync on under Settings > Accounts > Google first", Toast.LENGTH_LONG).show()
+            return
+        }
+        AlertDialog.Builder(this).setTitle(if (iCloud) "iCloud calendar" else "Google calendar")
+            .setItems(arrayOf("Use existing calendars", "Create calendar")) { _, choice ->
+                if (choice == 1) createProviderCalendar(iCloud)
+                else if (iCloud) iCloudManager.openCalendar()
+                else {
+                    googleExpanded = true
+                    refreshList()
+                    loadGoogleCalendars()
+                }
+            }.setNegativeButton("Cancel", null).create().showWithDpadFocusHighlight()
+    }
+
+    private fun createProviderCalendar(iCloud: Boolean) {
+        val name = EditText(this).apply { hint = "Calendar name"; setSingleLine() }
+        val dialog = AlertDialog.Builder(this).setTitle(if (iCloud) "New iCloud calendar" else "New Google calendar")
+            .setView(name).setMessage("Create a new calendar in your account. This requires a connection and account permission.")
+            .setPositiveButton("Create", null).setNegativeButton("Cancel", null).create()
+        dialog.setOnShowListener {
+            val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            button.setOnClickListener {
+                val value = name.text.toString().trim()
+                if (value.isEmpty()) {
+                    name.error = "Enter a calendar name"
+                    name.requestFocus()
+                    return@setOnClickListener
+                }
+                button.isEnabled = false
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            if (iCloud) ICloudAccount.get(this@IcsFeedManagerActivity).createCalendar(value)
+                            else GoogleCalendarRepository(this@IcsFeedManagerActivity).createCalendar(value)
+                        }
+                        dialog.dismiss()
+                        status.text = "Calendar created"
+                        setResult(RESULT_OK)
+                        if (iCloud) iCloudManager.openCalendar() else {
+                            googleExpanded = true
+                            loadGoogleCalendars()
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        status.text = "Could not confirm calendar creation. Refresh the list before trying again."
+                        Toast.makeText(this@IcsFeedManagerActivity,
+                            if (iCloud) (e as? ICloudSyncFailure)?.safeDescription ?: e.message ?: status.text
+                            else e.message ?: status.text, Toast.LENGTH_LONG).show()
+                        dialog.dismiss()
+                    }
+                }
+            }
+        }
+        dialog.showWithDpadFocusHighlight()
     }
 
     private fun showFeedActions(feed: IcsFeed) {
@@ -106,34 +230,6 @@ class IcsFeedManagerActivity : AppCompatActivity() {
             }.setNegativeButton("Back", null).create().showWithDpadFocusHighlight()
     }
 
-    private fun showGoogleActions() {
-        val enabled = GoogleSettings.enabled(this)
-        val actions = arrayOf(if (enabled) "Turn Google off" else "Turn Google on",
-            "Google setup", "Forget credentials")
-        AlertDialog.Builder(this).setTitle("Google account")
-            .setItems(actions) { _, selected ->
-                when (selected) {
-                    0 -> {
-                        GoogleSettings.setEnabled(this, !enabled)
-                        googleSettingsChanged()
-                        loadGoogleCalendars()
-                    }
-                    1 -> SetupActivity.start(this)
-                    2 -> AlertDialog.Builder(this).setTitle("Forget Google credentials?")
-                        .setMessage("Remove credentials from this phone? Google account access must be revoked separately.")
-                        .setPositiveButton("Forget") { _, _ ->
-                            try {
-                                GoogleSettings.forget(this)
-                                googleSettingsChanged()
-                                loadGoogleCalendars()
-                            } catch (e: java.io.IOException) {
-                                status.text = "Could not forget Google credentials: ${e.message}"
-                            }
-                        }.setNegativeButton("Cancel", null).create().showWithDpadFocusHighlight()
-                }
-            }.setNegativeButton("Close", null).create().showWithDpadFocusHighlight()
-    }
-
     private fun showGoogleCalendarActions(calendar: CalendarInfo) {
         val enabled = GoogleSettings.calendarEnabled(this, calendar.id)
         AlertDialog.Builder(this).setTitle(calendar.name)
@@ -145,6 +241,7 @@ class IcsFeedManagerActivity : AppCompatActivity() {
     }
 
     private fun loadGoogleCalendars() {
+        if (syncJob?.isActive == true) return
         googleLoad?.cancel()
         googleLoad = scope.launch {
             try {
@@ -155,12 +252,12 @@ class IcsFeedManagerActivity : AppCompatActivity() {
                     status.text = "Loading Google calendars..."
                     googleCalendars = withContext(Dispatchers.IO) { google.calendars() }
                     refreshList()
-                    status.text = if (googleCalendars.isEmpty()) "No Google calendars found" else "OK: expand Google or open options."
-                } else status.text = "OK: expand Google or open options."
+                    status.text = "Expand a source to manage calendars. Sync refreshes all enabled sources."
+                } else status.text = "Expand a source to manage calendars. Sync refreshes all enabled sources."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status.text = "Google calendars failed: ${e.message}"
+                status.text = googleFailureDescription(e)
             }
         }
     }
@@ -260,11 +357,20 @@ class IcsFeedManagerActivity : AppCompatActivity() {
             Toast.makeText(this, status.text, Toast.LENGTH_LONG).show()
             emptyList()
         }
-        rows = devices.map { CalendarRow.Device(it) } +
-            repository.feeds().map { CalendarRow.Feed(it) } +
+        rows = listOf(CalendarRow.DeviceGroup) +
+            (if (deviceExpanded) devices.map { CalendarRow.Device(it) } + CalendarRow.AddDevice else emptyList()) +
+            listOf(CalendarRow.FeedGroup) +
+            (if (icalExpanded) repository.feeds().map { CalendarRow.Feed(it) } + CalendarRow.AddFeed else emptyList()) +
             listOf(CalendarRow.GoogleAccount) +
-            if (googleExpanded) listOf(CalendarRow.GoogleAccountSettings) + googleCalendars.map { CalendarRow.Google(it) }
-            else emptyList()
+            (if (googleExpanded) {
+                if (!GoogleSettings.connected(this)) listOf(CalendarRow.GoogleSetup)
+                else googleCalendars.map { CalendarRow.Google(it) }
+            }
+            else emptyList()) + listOf(CalendarRow.ICloudAccount) +
+            (if (iCloudExpanded) {
+                if (iCloudState == null) listOf(CalendarRow.ICloudSetup)
+                else listOf(iCloudState?.selected?.let { CalendarRow.ICloud(it) } ?: CalendarRow.ChooseICloud)
+            } else emptyList())
         list.adapter = object : BaseAdapter() {
             override fun getCount() = rows.size
             override fun getItem(p: Int) = rows[p]
@@ -273,37 +379,62 @@ class IcsFeedManagerActivity : AppCompatActivity() {
                 val item = rows[p]
                 val enabled = when (item) {
                     is CalendarRow.Feed -> item.feed.enabled
+                    CalendarRow.DeviceGroup, CalendarRow.FeedGroup, CalendarRow.AddDevice, CalendarRow.AddFeed -> true
                     is CalendarRow.Google -> GoogleSettings.enabled(this@IcsFeedManagerActivity) && GoogleSettings.calendarEnabled(this@IcsFeedManagerActivity, item.calendar.id)
                     CalendarRow.GoogleAccount -> GoogleSettings.enabled(this@IcsFeedManagerActivity) && GoogleSettings.connected(this@IcsFeedManagerActivity)
-                    CalendarRow.GoogleAccountSettings -> true
+                    CalendarRow.GoogleSetup -> true
+                    CalendarRow.ICloudAccount -> iCloudState?.selected != null
+                    CalendarRow.ICloudSetup, CalendarRow.ChooseICloud -> true
+                    is CalendarRow.ICloud -> true
                     is CalendarRow.Device -> true
                 }
                 val name = when (item) {
                     is CalendarRow.Device -> item.calendar.name
+                    CalendarRow.DeviceGroup -> "${if (deviceExpanded) "▾" else "▸"} Device calendars"
+                    CalendarRow.AddDevice -> "Add device calendar"
+                    CalendarRow.FeedGroup -> "${if (icalExpanded) "▾" else "▸"} iCal feeds"
+                    CalendarRow.AddFeed -> "Add iCal feed"
                     is CalendarRow.Feed -> item.feed.name
-                    CalendarRow.GoogleAccount -> "${if (googleExpanded) "▾" else "▸"} Google account"
-                    CalendarRow.GoogleAccountSettings -> "Account settings"
+                    CalendarRow.GoogleAccount -> "${if (googleExpanded) "▾" else "▸"} Google calendars"
+                    CalendarRow.GoogleSetup -> "Set up in Accounts"
                     is CalendarRow.Google -> item.calendar.name
+                    CalendarRow.ICloudAccount -> "${if (iCloudExpanded) "▾" else "▸"} iCloud calendar"
+                    CalendarRow.ICloudSetup -> "Set up in Accounts"
+                    CalendarRow.ChooseICloud -> "Choose calendar"
+                    is CalendarRow.ICloud -> item.calendar.name
                 }
                 val detail = when (item) {
                     is CalendarRow.Device -> "Device calendar"
+                    CalendarRow.DeviceGroup -> "Device · ${devices.size} calendar(s)"
+                    CalendarRow.AddDevice -> "Device · Add"
+                    CalendarRow.FeedGroup -> "iCal · ${repository.feeds().size} feed(s)"
+                    CalendarRow.AddFeed -> "iCal · Add"
                     is CalendarRow.Feed -> "iCal · ${hostOf(item.feed.url)} · ${if (enabled) "On" else "Off"}"
                     CalendarRow.GoogleAccount -> if (!GoogleSettings.connected(this@IcsFeedManagerActivity)) "Google · Not connected" else
                         "Google · ${if (GoogleSettings.enabled(this@IcsFeedManagerActivity)) "On" else "Off"}"
-                    CalendarRow.GoogleAccountSettings -> "Google · Setup and sync"
+                    CalendarRow.GoogleSetup -> "Google · Not connected"
                     is CalendarRow.Google -> "Google calendar · ${if (GoogleSettings.calendarEnabled(this@IcsFeedManagerActivity, item.calendar.id)) "On" else "Off"}" +
                         if (!GoogleSettings.enabled(this@IcsFeedManagerActivity)) " (Google off)" else ""
+                    CalendarRow.ICloudAccount -> when {
+                        iCloudState == null -> "iCloud · Not connected"
+                        iCloudState?.selected == null -> "iCloud · No calendar selected"
+                        else -> "iCloud · On"
+                    }
+                    CalendarRow.ICloudSetup -> "iCloud · Not connected"
+                    CalendarRow.ChooseICloud -> "iCloud · No calendar selected"
+                    is CalendarRow.ICloud -> "iCloud calendar · On · ${if (item.calendar.writable) "Writable" else "Read-only"}"
                 }
                 val row = LinearLayout(this@IcsFeedManagerActivity).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    val indent = if (item is CalendarRow.Google || item == CalendarRow.GoogleAccountSettings)
+                    val indent = if (item !in listOf(CalendarRow.DeviceGroup, CalendarRow.FeedGroup,
+                            CalendarRow.GoogleAccount, CalendarRow.ICloudAccount))
                         (16 * resources.displayMetrics.density).toInt() else 0
                     setPadding(12 + indent, 10, 12, 10)
                     gravity = android.view.Gravity.CENTER_VERTICAL
                 }
                 val iconSize = (28 * resources.displayMetrics.density).toInt()
                 val icon = FrameLayout(row.context)
-                if (item is CalendarRow.Feed) {
+                if (item is CalendarRow.Feed || item == CalendarRow.FeedGroup || item == CalendarRow.AddFeed) {
                     icon.addView(TextView(row.context).apply {
                         text = "i"
                         textSize = 18f
@@ -313,7 +444,12 @@ class IcsFeedManagerActivity : AppCompatActivity() {
                     }, FrameLayout.LayoutParams(iconSize, iconSize))
                 } else {
                     icon.addView(ImageView(row.context).apply {
-                        setImageResource(if (item is CalendarRow.Device) R.drawable.calendar_device else R.drawable.calendar_google)
+                        setImageResource(when (item) {
+                            is CalendarRow.Device, CalendarRow.DeviceGroup, CalendarRow.AddDevice -> R.drawable.calendar_device
+                            CalendarRow.ICloudAccount, CalendarRow.ICloudSetup, CalendarRow.ChooseICloud,
+                            is CalendarRow.ICloud -> R.drawable.calendar_icloud
+                            else -> R.drawable.calendar_google
+                        })
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         alpha = if (enabled) 1f else 0.55f
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -424,42 +560,28 @@ class IcsFeedManagerActivity : AppCompatActivity() {
     }
 
     private fun refreshAll() {
-        scope.launch {
-            status.text = "Syncing..."
-            var failures = 0
-            var googleFailure: String? = null
-            withContext(Dispatchers.IO) {
-                repository.feeds().filter { it.enabled }.forEach {
-                    try { repository.refresh(it) } catch (_: Exception) { failures++ }
-                }
-                if (GoogleSettings.enabled(this@IcsFeedManagerActivity) && GoogleSettings.connected(this@IcsFeedManagerActivity)) {
-                    try {
-                        val today = java.time.LocalDate.now()
-                        val result = GoogleCalendarRepository(this@IcsFeedManagerActivity)
-                            .refresh(today.minusDays(30), today.plusDays(60), true)
-                        if (result.failures.isNotEmpty()) googleFailure = result.failures.joinToString("; ")
-                        GoogleReminders.reschedule(this@IcsFeedManagerActivity)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        googleFailure = e.message ?: "Unknown error"
-                    }
-                }
-            }
-            status.text = when {
-                googleFailure != null && failures > 0 -> "$failures feeds failed; Google: $googleFailure"
-                googleFailure != null -> "Google sync failed: $googleFailure"
-                failures > 0 -> "$failures feeds failed; cached kept"
-                else -> "All synced"
-            }
+        if (syncJob?.isActive == true) return
+        googleLoad?.cancel()
+        iCloudLoad?.cancel()
+        syncJob = scope.launch {
+            status.text = "Refreshing all enabled calendars..."
             try {
+                val today = java.time.LocalDate.now()
+                val result = withContext(Dispatchers.IO) {
+                    refreshCalendarSources(this@IcsFeedManagerActivity, today.minusDays(30), today.plusDays(60))
+                }
+                status.text = result.summary
                 googleCalendars = if (GoogleSettings.connected(this@IcsFeedManagerActivity))
                     GoogleCalendarRepository(this@IcsFeedManagerActivity).cachedCalendars() else emptyList()
+                iCloudState = withContext(Dispatchers.IO) { ICloudAccount.get(this@IcsFeedManagerActivity).state() }
                 refreshList()
+                setResult(RESULT_OK)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                status.text = "${status.text}; Google calendar list failed: ${e.message}"
+                status.text = "Refresh incomplete; check network or account settings"
+                android.util.Log.w("CalendarSync", "Calendar management refresh failed")
             }
-            setResult(RESULT_OK)
         }
     }
 

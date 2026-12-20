@@ -19,13 +19,16 @@ import java.util.concurrent.TimeUnit
 internal fun localDisplayEvents(store: LocalCalendarStore, start: LocalDate, end: LocalDate): List<CalendarEvent> {
     val names = store.calendars().associate { it.id to it.name }
     val formatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
-    fun format(minutes: Int) = LocalTime.of(minutes / 60, minutes % 60).format(formatter)
+    fun format(minutes: Int, second: Int) = LocalTime.of(minutes / 60, minutes % 60, second)
+        .format(if (second == 0) formatter else DateTimeFormatter.ofPattern("h:mm:ss a", Locale.US))
+    val zone = ZoneId.systemDefault()
     return store.events().flatMap { event ->
-        localOccurrences(event, start, end).map { day ->
-            CalendarEvent(
+        val span = java.time.temporal.ChronoUnit.DAYS.between(event.date, event.endDate)
+        localOccurrences(event, start.minusDays(span), end).flatMap { day ->
+            calendarOccurrenceDays(CalendarEvent(
                 title = event.title,
-                startTime = if (event.allDay) "All day" else format(event.startMinutes),
-                endTime = if (event.allDay) "All day" else format(event.endMinutes),
+                startTime = if (event.allDay) "All day" else format(event.startMinutes, event.startSecond),
+                endTime = if (event.allDay) "All day" else format(event.endMinutes, event.endSecond),
                 isAllDay = event.allDay,
                 calendarName = names[event.calendarId] ?: throw IllegalStateException("Local calendar not found"),
                 calendarColor = 0xff4285f4.toInt(),
@@ -37,8 +40,11 @@ internal fun localDisplayEvents(store: LocalCalendarStore, start: LocalDate, end
                 isRecurring = event.recurrence.isNotEmpty(),
                 location = event.location,
                 description = event.description,
-                tag = event.tag
-            )
+                tag = event.tag,
+                startMillis = event.startAt(day).atZone(zone).toInstant().toEpochMilli(),
+                endMillis = event.endAt(day).atZone(zone).toInstant().toEpochMilli(),
+                allDayEndDate = if (event.allDay) event.endAt(day).toLocalDate().toString() else null
+            ), start, end)
         }
     }
 }
@@ -49,7 +55,7 @@ internal fun planLocalReminders(
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     return events.flatMap { event ->
         localOccurrences(event, today, today.plusDays(60)).flatMap { date ->
-            val start = date.atStartOfDay(zone).plusMinutes(if (event.allDay) 0 else event.startMinutes.toLong())
+            val start = event.startAt(date).atZone(zone)
             event.reminders.mapNotNull { minutes ->
                 val time = start.minusMinutes(minutes.toLong()).toInstant().toEpochMilli()
                 if (time <= now) null else ScheduledReminder(

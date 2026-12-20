@@ -1,14 +1,5 @@
-import java.util.Properties
-import java.io.FileInputStream
-
 plugins {
     alias(libs.plugins.android.application)
-}
-
-val secretsProperties = Properties()
-val secretsFile = rootProject.file("secrets.properties")
-if (secretsFile.exists()) {
-    secretsProperties.load(FileInputStream(secretsFile))
 }
 
 android {
@@ -19,12 +10,12 @@ android {
         applicationId = "com.evdeman.flip2calendar"
         minSdk = 29
         targetSdk = 36
-        versionCode = 27
-        versionName = "2.0.0"
+        versionCode = 28
+        versionName = "2.1.0-beta.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${secretsProperties.getProperty("GOOGLE_CLIENT_ID", "")}\"")
-        buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"${secretsProperties.getProperty("GOOGLE_CLIENT_SECRET", "")}\"")
-        buildConfigField("String", "FORK_RELEASE_TAG", "\"v2.0.0\"")
+        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"\"")
+        buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"\"")
+        buildConfigField("String", "FORK_RELEASE_TAG", "\"v2.1.0-beta.1\"")
     }
 
     buildFeatures {
@@ -34,12 +25,18 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.jvmArgs("--add-opens=java.base/java.net=ALL-UNNAMED")
+            if (project.hasProperty("renderReleasePreviews")) {
+                it.systemProperty("flipcal2.previewDir", rootProject.file("docs/images").absolutePath)
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (project.hasProperty("signBetaWithExistingKey")) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -77,6 +74,7 @@ dependencies {
     implementation("com.google.oauth-client:google-oauth-client-jetty:1.34.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    implementation("org.mnode.ical4j:ical4j:4.5.0")
     testImplementation(libs.junit)
     testImplementation("org.robolectric:robolectric:4.14.1")
     androidTestImplementation(libs.androidx.junit)

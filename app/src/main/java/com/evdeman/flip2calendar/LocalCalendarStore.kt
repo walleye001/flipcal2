@@ -5,6 +5,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -26,8 +28,27 @@ internal data class LocalEvent(
     val tag: String,
     val recurrence: String,
     val reminders: List<Int>,
-    val excludedDates: Set<LocalDate> = emptySet()
+    val excludedDates: Set<LocalDate> = emptySet(),
+    val endDate: LocalDate = date,
+    val startSecond: Int = 0,
+    val endSecond: Int = 0
 )
+
+internal fun LocalEvent.startAt(day: LocalDate = date): LocalDateTime =
+    day.atTime(if (allDay) LocalTime.MIDNIGHT else LocalTime.of(startMinutes / 60, startMinutes % 60, startSecond))
+
+internal fun LocalEvent.endAt(day: LocalDate = date): LocalDateTime =
+    day.plusDays(ChronoUnit.DAYS.between(date, endDate)).let {
+        if (allDay) it.plusDays(1).atStartOfDay()
+        else it.atTime(LocalTime.of(endMinutes / 60, endMinutes % 60, endSecond))
+    }
+
+internal fun LocalEvent.validateTiming() {
+    require(endDate >= date) { "End date must not be before start date" }
+    require(startMinutes in 0..1439 && endMinutes in 0..1439 &&
+        startSecond in 0..59 && endSecond in 0..59) { "Invalid event time" }
+    require(allDay || endAt() > startAt()) { "End must be after start; choose a later end date for overnight events" }
+}
 
 internal fun localOccurrences(event: LocalEvent, start: LocalDate, end: LocalDate): List<LocalDate> {
     if (end < event.date || end < start) return emptyList()
@@ -61,7 +82,7 @@ internal fun localOccurrences(event: LocalEvent, start: LocalDate, end: LocalDat
 }
 
 internal class LocalCalendarStore private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "local-calendars.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "local-calendars.db", null, 2) {
     private val appContext = context.applicationContext
 
     companion object {
@@ -90,7 +111,8 @@ internal class LocalCalendarStore private constructor(context: Context) :
             id TEXT PRIMARY KEY, calendar_id TEXT NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
             title TEXT NOT NULL, event_date TEXT NOT NULL, start_minutes INTEGER NOT NULL,
             end_minutes INTEGER NOT NULL, all_day INTEGER NOT NULL, location TEXT NOT NULL,
-            description TEXT NOT NULL, tag TEXT NOT NULL, recurrence TEXT NOT NULL, reminders TEXT NOT NULL)""")
+            description TEXT NOT NULL, tag TEXT NOT NULL, recurrence TEXT NOT NULL, reminders TEXT NOT NULL,
+            end_date TEXT NOT NULL, start_second INTEGER NOT NULL DEFAULT 0, end_second INTEGER NOT NULL DEFAULT 0)""")
         db.execSQL("""CREATE TABLE exclusions (
             event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
             event_date TEXT NOT NULL, PRIMARY KEY(event_id, event_date))""")
@@ -101,7 +123,11 @@ internal class LocalCalendarStore private constructor(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        throw IllegalStateException("Unsupported local calendar database upgrade")
+        check(oldVersion == 1 && newVersion == 2) { "Unsupported local calendar database upgrade" }
+        db.execSQL("ALTER TABLE events ADD COLUMN end_date TEXT NOT NULL DEFAULT ''")
+        db.execSQL("UPDATE events SET end_date=event_date")
+        db.execSQL("ALTER TABLE events ADD COLUMN start_second INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE events ADD COLUMN end_second INTEGER NOT NULL DEFAULT 0")
     }
 
     fun calendars(): List<LocalCalendar> = readableDatabase.query(
@@ -147,13 +173,15 @@ internal class LocalCalendarStore private constructor(context: Context) :
                         number("start_minutes"), number("end_minutes"), number("all_day") != 0,
                         text("location"), text("description"), text("tag"), text("recurrence"),
                         if (reminders.isEmpty()) emptyList() else reminders.split(',').map(String::toInt),
-                        exclusions[id] ?: emptySet()))
+                        exclusions[id] ?: emptySet(), LocalDate.parse(text("end_date")),
+                        number("start_second"), number("end_second")))
                 }
             }
         }
     }
 
     fun save(event: LocalEvent, occurrence: LocalDate? = null, shiftExclusions: Long = 0) {
+        event.validateTiming()
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -166,6 +194,9 @@ internal class LocalCalendarStore private constructor(context: Context) :
                 put("event_date", saved.date.toString())
                 put("start_minutes", saved.startMinutes)
                 put("end_minutes", saved.endMinutes)
+                put("end_date", saved.endDate.toString())
+                put("start_second", saved.startSecond)
+                put("end_second", saved.endSecond)
                 put("all_day", if (saved.allDay) 1 else 0)
                 put("location", saved.location)
                 put("description", saved.description)

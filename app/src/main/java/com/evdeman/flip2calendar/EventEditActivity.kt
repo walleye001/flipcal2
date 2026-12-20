@@ -12,10 +12,6 @@ import androidx.appcompat.app.AppCompatActivity
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -38,6 +34,9 @@ class EventEditActivity : AppCompatActivity() {
         const val EXTRA_LOCATION = "location"
         const val EXTRA_DESCRIPTION = "description"
         const val EXTRA_TAG = "tag"
+        const val EXTRA_START_MILLIS = "start_millis"
+        const val EXTRA_END_MILLIS = "end_millis"
+        const val EXTRA_ALL_DAY_END = "all_day_end"
         private const val CUSTOM_TAGS = "custom_tags"
 
         val REMINDER_OPTIONS = listOf(
@@ -67,7 +66,8 @@ class EventEditActivity : AppCompatActivity() {
         fun startForEdit(context: Context, eventId: String, calendarId: String,
                          title: String, date: String, startTime: String,
                          endTime: String, isAllDay: Boolean, isRecurring: Boolean,
-                         location: String = "", description: String = "", tag: String = "") {
+                         location: String = "", description: String = "", tag: String = "",
+                         startMillis: Long? = null, endMillis: Long? = null, allDayEnd: String? = null) {
             val intent = Intent(context, EventEditActivity::class.java)
             intent.putExtra(EXTRA_IS_NEW, false)
             intent.putExtra(EXTRA_EVENT_ID, eventId)
@@ -81,12 +81,18 @@ class EventEditActivity : AppCompatActivity() {
             intent.putExtra(EXTRA_LOCATION, location)
             intent.putExtra(EXTRA_DESCRIPTION, description)
             intent.putExtra(EXTRA_TAG, tag)
+            startMillis?.let { intent.putExtra(EXTRA_START_MILLIS, it) }
+            endMillis?.let { intent.putExtra(EXTRA_END_MILLIS, it) }
+            allDayEnd?.let { intent.putExtra(EXTRA_ALL_DAY_END, it) }
             context.startActivity(intent)
         }
     }
 
     private lateinit var etTitle: EditText
     private lateinit var btnDate: Button
+    private lateinit var btnEndDate: Button
+    private lateinit var etStartSecond: EditText
+    private lateinit var etEndSecond: EditText
     private lateinit var switchAllDay: Switch
     private lateinit var btnStartTime: Button
     private lateinit var btnEndTime: Button
@@ -118,6 +124,8 @@ class EventEditActivity : AppCompatActivity() {
     private val preservedReminders = mutableListOf<JSONObject>()
 
     private var selectedDate = Calendar.getInstance()
+    private var selectedEndDate = LocalDate.now()
+    private var secondsExpanded = false
     private var startHour = run {
         val cal = Calendar.getInstance()
         // Round up to next hour
@@ -133,8 +141,12 @@ class EventEditActivity : AppCompatActivity() {
     private var eventId = ""
     private var calendarId = ""
     private var localOriginal: LocalEvent? = null
+    private var iCloudOriginal: ICloudEditable? = null
     private var occurrenceDate: LocalDate? = null
     private var calendars = listOf<Triple<String, String, Int>>()
+    private var localCalendarOptions = emptyList<Triple<String, String, Int>>()
+    private var googleCalendarOptions = emptyList<Triple<String, String, Int>>()
+    private var iCloudCalendarOptions = emptyList<Triple<String, String, Int>>()
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
@@ -147,6 +159,14 @@ class EventEditActivity : AppCompatActivity() {
 
         etTitle = findViewById(R.id.etTitle)
         btnDate = findViewById(R.id.btnDate)
+        btnEndDate = findViewById(R.id.btnEndDate)
+        etStartSecond = findViewById(R.id.etStartSecond)
+        etEndSecond = findViewById(R.id.etEndSecond)
+        secondsExpanded = savedInstanceState?.getBoolean("secondsExpanded") ?: false
+        findViewById<Button>(R.id.btnSeconds).setOnClickListener {
+            secondsExpanded = !secondsExpanded
+            updateTimeVisibility()
+        }
         switchAllDay = findViewById(R.id.switchAllDay)
         btnStartTime = findViewById(R.id.btnStartTime)
         btnEndTime = findViewById(R.id.btnEndTime)
@@ -229,7 +249,8 @@ class EventEditActivity : AppCompatActivity() {
             if (calendarId.startsWith(LocalCalendarStore.PREFIX)) {
                 try {
                     localOriginal = LocalCalendarStore.get(this).events().first { it.id == eventId }
-                    occurrenceDate = LocalDate.parse(intent.getStringExtra(EXTRA_DATE))
+                    occurrenceDate = if (isRecurring) LocalDate.parse(intent.getStringExtra(EXTRA_DATE))
+                        else localOriginal!!.date
                     showLocalReminders(localOriginal!!.reminders)
                     findViewById<Button>(R.id.btnShare).visibility = View.VISIBLE
                 } catch (e: Exception) {
@@ -237,6 +258,8 @@ class EventEditActivity : AppCompatActivity() {
                     finish()
                     return
                 }
+            } else if (calendarId.startsWith(ICloudAccount.PREFIX)) {
+                loadICloudOriginal()
             } else {
                 setReminderInputsEnabled(false)
                 loadEventReminders(eventId, calendarId)
@@ -255,6 +278,33 @@ class EventEditActivity : AppCompatActivity() {
                 if (date != null) selectedDate.time = date
             } catch (e: Exception) { }
         }
+        selectedEndDate = dateValue()
+        val zone = java.time.ZoneId.systemDefault()
+        if (!isNew) {
+            if (intent.hasExtra(EXTRA_START_MILLIS) && !isAllDay) {
+                val start = java.time.Instant.ofEpochMilli(intent.getLongExtra(EXTRA_START_MILLIS, 0)).atZone(zone)
+                selectedDate.set(start.year, start.monthValue - 1, start.dayOfMonth)
+                startHour = start.hour
+                startMinute = start.minute
+                etStartSecond.setText(start.second.toString())
+            }
+            if (intent.hasExtra(EXTRA_END_MILLIS) && !isAllDay) {
+                val end = java.time.Instant.ofEpochMilli(intent.getLongExtra(EXTRA_END_MILLIS, 0)).atZone(zone)
+                selectedEndDate = end.toLocalDate()
+                endHour = end.hour
+                endMinute = end.minute
+                etEndSecond.setText(end.second.toString())
+            } else if (isAllDay) {
+                intent.getStringExtra(EXTRA_ALL_DAY_END)?.let { selectedEndDate = LocalDate.parse(it).minusDays(1) }
+            }
+            localOriginal?.let { original ->
+                val day = if (isRecurring) occurrenceDate ?: original.date else original.date
+                showTiming(original, day)
+            }
+        } else if (endHour < startHour) selectedEndDate = selectedEndDate.plusDays(1)
+        savedInstanceState?.let { secondsExpanded = it.getBoolean("secondsExpanded") }
+        if (savedInstanceState == null && (etStartSecond.text.toString().toIntOrNull() != 0 ||
+            etEndSecond.text.toString().toIntOrNull() != 0)) secondsExpanded = true
         updateDateButton()
         updateTimeButtons()
         updateTimeVisibility()
@@ -262,7 +312,9 @@ class EventEditActivity : AppCompatActivity() {
         btnDate.setOnClickListener {
             DatePickerDialog(this,
                 { _, year, month, day ->
+                    val span = ChronoUnit.DAYS.between(dateValue(), selectedEndDate)
                     selectedDate.set(year, month, day)
+                    selectedEndDate = dateValue().plusDays(span)
                     updateDateButton()
                 },
                 selectedDate.get(Calendar.YEAR),
@@ -271,35 +323,40 @@ class EventEditActivity : AppCompatActivity() {
             ).showWithDpadFocusHighlight()
         }
 
+        btnEndDate.setOnClickListener {
+            DatePickerDialog(this, { _, year, month, day ->
+                selectedEndDate = LocalDate.of(year, month + 1, day)
+                updateDateButton()
+            }, selectedEndDate.year, selectedEndDate.monthValue - 1, selectedEndDate.dayOfMonth)
+                .showWithDpadFocusHighlight()
+        }
+
         switchAllDay.setOnCheckedChangeListener { _, checked ->
             isAllDay = checked
             updateTimeVisibility()
         }
 
         btnStartTime.setOnClickListener {
-            TimePickerDialog(this, R.style.CalendarTimePickerDialog,
-                { _, hour, minute ->
-                    startHour = hour
-                    startMinute = minute
-                    if (endHour < startHour || (endHour == startHour && endMinute <= startMinute)) {
-                        endHour = (startHour + 1) % 24
-                        endMinute = startMinute
-                    }
-                    updateTimeButtons()
-                },
-                startHour, startMinute, false
-            ).showWithDpadFocusHighlight()
+            showTimePicker(startHour, startMinute) { hour, minute ->
+                startHour = hour
+                startMinute = minute
+                if (selectedEndDate == dateValue() &&
+                    (endHour < startHour || (endHour == startHour && endMinute <= startMinute))) {
+                    endHour = (startHour + 1) % 24
+                    endMinute = startMinute
+                    if (endHour < startHour) selectedEndDate = dateValue().plusDays(1)
+                }
+                updateDateButton()
+                updateTimeButtons()
+            }
         }
 
         btnEndTime.setOnClickListener {
-            TimePickerDialog(this, R.style.CalendarTimePickerDialog,
-                { _, hour, minute ->
-                    endHour = hour
-                    endMinute = minute
-                    updateTimeButtons()
-                },
-                endHour, endMinute, false
-            ).showWithDpadFocusHighlight()
+            showTimePicker(endHour, endMinute) { hour, minute ->
+                endHour = hour
+                endMinute = minute
+                updateTimeButtons()
+            }
         }
 
         btnSave.setOnClickListener { saveEvent() }
@@ -307,6 +364,59 @@ class EventEditActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnShare).setOnClickListener { shareSavedLocalEvent() }
 
         loadCalendars()
+    }
+
+    private fun showTimePicker(hour: Int, minute: Int, selected: (Int, Int) -> Unit) {
+        var currentHour = hour
+        val dialog = object : TimePickerDialog(this, R.style.CalendarTimePickerDialog,
+            { _, pickedHour, pickedMinute -> selected(pickedHour, pickedMinute) }, hour, minute, false) {
+            private var heldKey = KeyEvent.KEYCODE_UNKNOWN
+            private var heldSince = 0L
+            private var initialHour = hour
+            private var initialMinute = minute
+            private var stepped = false
+            private var lastStep = 0L
+
+            override fun onTimeChanged(view: TimePicker, hourOfDay: Int, minute: Int) {
+                currentHour = hourOfDay
+                super.onTimeChanged(view, hourOfDay, minute)
+            }
+
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                val vertical = event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                if (!vertical || event.action == KeyEvent.ACTION_UP) {
+                    heldKey = KeyEvent.KEYCODE_UNKNOWN
+                    return super.dispatchKeyEvent(event)
+                }
+                if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
+                val minutes = generateSequence(currentFocus) { it.parent as? View }
+                    .filterIsInstance<NumberPicker>().firstOrNull { it.minValue == 0 && it.maxValue == 59 }
+                if (minutes == null) {
+                    heldKey = KeyEvent.KEYCODE_UNKNOWN
+                    return super.dispatchKeyEvent(event)
+                }
+                if (heldKey != event.keyCode || heldSince != event.downTime) {
+                    heldKey = event.keyCode
+                    heldSince = event.downTime
+                    initialHour = currentHour
+                    initialMinute = minutes.value
+                    stepped = false
+                    return super.dispatchKeyEvent(event)
+                }
+                // Keep the initial one-minute step, but do not let repeats race past the first quarter-hour.
+                if (event.eventTime - heldSince < 2000 || (stepped && event.eventTime - lastStep < 500)) return true
+                val base = if (stepped) minutes.value else initialMinute
+                val baseHour = if (stepped) currentHour else initialHour
+                val change = if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 15 - base % 15
+                    else -(if (base % 15 == 0) 15 else base % 15)
+                val total = (baseHour * 60 + base + change + 1440) % 1440
+                updateTime(total / 60, total % 60)
+                stepped = true
+                lastStep = event.eventTime
+                return true
+            }
+        }
+        dialog.showWithDpadFocusHighlight()
     }
 
     private fun localEventChanged() {
@@ -338,30 +448,25 @@ class EventEditActivity : AppCompatActivity() {
         val saved = CalendarEvent(event.title, "", "", event.allDay, "", null, false, date.toString(),
             eventId = event.id, calendarId = event.calendarId, isRecurring = event.recurrence.isNotEmpty(),
             location = event.location, description = event.description, tag = event.tag, source = CalendarSource.LOCAL)
-        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Share saved event")
-            .setItems(arrayOf("Export .ics", "Share text", "Export to Google")) { _, choice ->
-                when (choice) {
-                    0 -> exporter.event(event.id, date)
-                    1 -> {
-                        val format = java.time.format.DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
-                        fun time(minutes: Int) = java.time.LocalTime.of(minutes / 60, minutes % 60).format(format)
-                        val text = buildString {
-                            appendLine(EmojiTags.title(event.title, event.tag))
-                            appendLine(date.toString())
-                            appendLine(if (event.allDay) "All day" else "${time(event.startMinutes)} – ${time(event.endMinutes)}")
-                            if (event.location.isNotEmpty()) appendLine(event.location)
-                            if (event.description.isNotEmpty()) appendLine(event.description)
-                        }
-                        try {
-                            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, text), "Share event"))
-                        } catch (e: android.content.ActivityNotFoundException) {
-                            Toast.makeText(this, "No app available to share", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                    else -> GoogleExportFlow(this) { localEventChanged() }.event(saved)
+        EventTransferFlow(this) { localEventChanged() }.share(saved,
+            export = { exporter.event(event.id, date) },
+            text = {
+                val format = java.time.format.DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+                fun time(minutes: Int) = java.time.LocalTime.of(minutes / 60, minutes % 60).format(format)
+                val text = buildString {
+                    appendLine(EmojiTags.title(event.title, event.tag))
+                    appendLine(date.toString())
+                    appendLine(if (event.allDay) "All day" else "${time(event.startMinutes)} – ${time(event.endMinutes)}")
+                    if (event.location.isNotEmpty()) appendLine(event.location)
+                    if (event.description.isNotEmpty()) appendLine(event.description)
                 }
-            }.setNegativeButton("Cancel", null).create().showWithDpadFocusHighlight()
+                try {
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, text), "Share event"))
+                } catch (e: android.content.ActivityNotFoundException) {
+                    Toast.makeText(this, "No app available to share", Toast.LENGTH_LONG).show()
+                }
+            })
     }
 
     private fun setupTags(current: String) {
@@ -422,6 +527,27 @@ class EventEditActivity : AppCompatActivity() {
     private fun updateDateButton() {
         val sdf = SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.US)
         btnDate.text = sdf.format(selectedDate.time)
+        btnEndDate.text = selectedEndDate.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US))
+    }
+
+    private fun dateValue(): LocalDate = LocalDate.of(selectedDate.get(Calendar.YEAR),
+        selectedDate.get(Calendar.MONTH) + 1, selectedDate.get(Calendar.DAY_OF_MONTH))
+
+    private fun showTiming(event: LocalEvent, day: LocalDate = event.date) {
+        selectedDate.set(day.year, day.monthValue - 1, day.dayOfMonth)
+        selectedEndDate = event.endAt(day).toLocalDate().let { if (event.allDay) it.minusDays(1) else it }
+        startHour = event.startMinutes / 60
+        startMinute = event.startMinutes % 60
+        endHour = event.endMinutes / 60
+        endMinute = event.endMinutes % 60
+        etStartSecond.setText(event.startSecond.toString())
+        etEndSecond.setText(event.endSecond.toString())
+        if (event.startSecond != 0 || event.endSecond != 0) secondsExpanded = true
+        isAllDay = event.allDay
+        switchAllDay.isChecked = isAllDay
+        updateDateButton()
+        updateTimeButtons()
+        updateTimeVisibility()
     }
 
     private fun updateTimeButtons() {
@@ -444,17 +570,41 @@ class EventEditActivity : AppCompatActivity() {
         btnEndTime.visibility = visibility
         labelStartTime.visibility = visibility
         labelEndTime.visibility = visibility
+        val secondsVisibility = if (!isAllDay && secondsExpanded) View.VISIBLE else View.GONE
+        findViewById<Button>(R.id.btnSeconds).apply {
+            this.visibility = visibility
+            text = if (secondsExpanded) "Hide seconds" else "Seconds  ›"
+        }
+        findViewById<View>(R.id.startSecondsRow).visibility = secondsVisibility
+        findViewById<View>(R.id.endSecondsRow).visibility = secondsVisibility
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("secondsExpanded", secondsExpanded)
+        super.onSaveInstanceState(outState)
     }
 
     private fun loadCalendars() {
-        val local = try {
+        localCalendarOptions = try {
             LocalCalendarStore.get(this).calendars().map { Triple(it.id, "${it.name} (device)", 0) }
         } catch (e: Exception) {
             Toast.makeText(this, "Could not load local calendars: ${e.message}", Toast.LENGTH_LONG).show()
             emptyList()
         }
-        setCalendars(local)
+        updateCalendars()
         spinnerCalendar.isEnabled = isNew
+        scope.launch {
+            try {
+                val state = withContext(Dispatchers.IO) { ICloudAccount.get(this@EventEditActivity).state() }
+                iCloudCalendarOptions = state?.selected?.takeIf { it.writable }
+                    ?.let { listOf(Triple(state.calendarId, "${it.name} (iCloud)", 0)) }.orEmpty()
+                updateCalendars()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(this@EventEditActivity, "Could not load iCloud calendar", Toast.LENGTH_LONG).show()
+            }
+        }
         val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
         if (!GoogleSettings.enabled(this)) return
         val accessToken = prefs.getString(MainActivity.KEY_ACCESS_TOKEN, null) ?: return
@@ -479,10 +629,62 @@ class EventEditActivity : AppCompatActivity() {
                     }
                     list
                 }
-                setCalendars(local + result)
+                googleCalendarOptions = result
+                updateCalendars()
             } catch (e: Exception) {
                 Toast.makeText(this@EventEditActivity,
                     "Failed to load calendars: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun updateCalendars() {
+        setCalendars(localCalendarOptions + iCloudCalendarOptions + googleCalendarOptions)
+    }
+
+    private fun loadICloudOriginal() {
+        btnSave.isEnabled = false
+        btnDelete.isEnabled = false
+        setReminderInputsEnabled(false)
+        scope.launch {
+            try {
+                val edit = withContext(Dispatchers.IO) {
+                    ICloudAccount.get(this@EventEditActivity).editable(eventId)
+                }
+                check(edit.original.event.calendarId == calendarId) { "Calendar selection changed" }
+                iCloudOriginal = edit
+                val original = edit.original.event
+                showTiming(original)
+                etTitle.setText(original.title)
+                etLocation.setText(original.location)
+                etDescription.setText(original.description)
+                setupTags(original.tag)
+                showLocalReminders(original.reminders)
+                setReminderInputsEnabled(false)
+                spinnerTag.isEnabled = false
+                etCustomTag.isEnabled = false
+                isRecurring = original.recurrence.isNotEmpty()
+                if (isRecurring) {
+                    recurringBanner.visibility = View.VISIBLE
+                    applyToAllRow.visibility = View.GONE
+                    findViewById<TextView>(R.id.recurringScopeInfo).text =
+                        "Changes apply to the entire series. Time and recurrence cannot be changed here."
+                    btnDate.isEnabled = false
+                    btnEndDate.isEnabled = false
+                    btnStartTime.isEnabled = false
+                    btnEndTime.isEnabled = false
+                    etStartSecond.isEnabled = false
+                    etEndSecond.isEnabled = false
+                    switchAllDay.isEnabled = false
+                }
+                btnSave.isEnabled = true
+                btnDelete.isEnabled = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(this@EventEditActivity,
+                    "This iCloud event cannot be edited safely; reopen it after syncing", Toast.LENGTH_LONG).show()
+                finish()
             }
         }
     }
@@ -569,9 +771,14 @@ class EventEditActivity : AppCompatActivity() {
             return
         }
         val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        val timing = timingEvent(selectedCalendar.first, titleText, selectedTag) ?: return
         val applyToAll = !isNew && isRecurring && cbApplyToAll.isChecked
         if (selectedCalendar.first.startsWith(LocalCalendarStore.PREFIX)) {
             saveLocalEvent(selectedCalendar.first, titleText, selectedTag, applyToAll)
+            return
+        }
+        if (selectedCalendar.first.startsWith(ICloudAccount.PREFIX)) {
+            saveICloudEvent(selectedCalendar.first, titleText, selectedTag)
             return
         }
         val accessToken = prefs.getString(MainActivity.KEY_ACCESS_TOKEN, null)
@@ -586,8 +793,6 @@ class EventEditActivity : AppCompatActivity() {
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val dateSdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-                    val dateStr = dateSdf.format(selectedDate.time)
 					
                     val eventJson = JSONObject()
                     eventJson.put("summary", titleText)
@@ -613,27 +818,9 @@ class EventEditActivity : AppCompatActivity() {
                         eventJson.put("recurrence", JSONArray().put(rrule))
                     }
 
-                    if (isAllDay) {
-                        eventJson.put("start", JSONObject().put("date", dateStr))
-                        eventJson.put("end", JSONObject().put("date", java.time.LocalDate.parse(dateStr).plusDays(1).toString()))
-                    } else {
-                        val tz = TimeZone.getDefault().id
-                        val dtSdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
-                        val startCal = selectedDate.clone() as Calendar
-                        startCal.set(Calendar.HOUR_OF_DAY, startHour)
-                        startCal.set(Calendar.MINUTE, startMinute)
-                        startCal.set(Calendar.SECOND, 0)
-                        val endCal = selectedDate.clone() as Calendar
-                        endCal.set(Calendar.HOUR_OF_DAY, endHour)
-                        endCal.set(Calendar.MINUTE, endMinute)
-                        endCal.set(Calendar.SECOND, 0)
-                        eventJson.put("start", JSONObject()
-                            .put("dateTime", dtSdf.format(startCal.time))
-                            .put("timeZone", tz))
-                        eventJson.put("end", JSONObject()
-                            .put("dateTime", dtSdf.format(endCal.time))
-                            .put("timeZone", tz))
-                    }
+                    val dates = GoogleExport.local(timing, null)
+                    eventJson.put("start", dates.getJSONObject("start"))
+                    eventJson.put("end", dates.getJSONObject("end"))
 
                     val calId = selectedCalendar.first
                     val encodedCalId = java.net.URLEncoder.encode(calId, "UTF-8")
@@ -654,15 +841,8 @@ class EventEditActivity : AppCompatActivity() {
                         else -> "https://www.googleapis.com/calendar/v3/calendars/$encodedCalId/events/$masterEventId"
                     }
 
-                    val body = eventJson.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                    val request = Request.Builder().url(urlStr)
-                        .header("Authorization", "Bearer $accessToken")
-                        .method(if (isNew) "POST" else "PATCH", body).build()
-                    OkHttpClient().newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) {
-                            throw Exception("HTTP ${response.code}: ${response.body?.string()}")
-                        }
-                    }
+                    GoogleCalendarRepository(this@EventEditActivity).request(urlStr, eventJson,
+                        if (isNew) "POST" else "PATCH")
                 }
                 if (EmojiTags.isEmojiOnly(selectedTag) && EmojiTags.presets.none { it.second == selectedTag }) {
                     val saved = prefs.getStringSet(CUSTOM_TAGS, emptySet())?.toSet() ?: emptySet()
@@ -684,13 +864,58 @@ class EventEditActivity : AppCompatActivity() {
         }
     }
 
+    private fun saveICloudEvent(calendar: String, title: String, tag: String) {
+        val date = LocalDate.of(selectedDate.get(Calendar.YEAR), selectedDate.get(Calendar.MONTH) + 1,
+            selectedDate.get(Calendar.DAY_OF_MONTH))
+        val original = iCloudOriginal
+        if (!isNew && original == null) {
+            Toast.makeText(this, "The iCloud event has not loaded", Toast.LENGTH_LONG).show()
+            return
+        }
+        val old = original?.original?.event
+        val timing = timingEvent(calendar, title, tag) ?: return
+        val event = timing.copy(
+            id = old?.id ?: UUID.randomUUID().toString(),
+            calendarId = calendar,
+            title = title,
+            date = if (old != null && isRecurring) old.date else date,
+            startMinutes = if (isAllDay) 0 else startHour * 60 + startMinute,
+            endMinutes = if (isAllDay) 0 else endHour * 60 + endMinute,
+            allDay = isAllDay,
+            location = etLocation.text.toString().trim(),
+            description = etDescription.text.toString().trim(),
+            tag = old?.tag ?: tag,
+            recurrence = old?.recurrence ?: RECURRENCE_OPTIONS[spinnerRecurrence.selectedItemPosition].second
+                .removePrefix("RRULE:FREQ="),
+            reminders = old?.reminders ?: selectedReminderMinutes().distinct(),
+            excludedDates = old?.excludedDates ?: emptySet(),
+            endDate = if (old != null && isRecurring) old.endDate else selectedEndDate
+        )
+        btnSave.isEnabled = false
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val account = ICloudAccount.get(this@EventEditActivity)
+                    if (original == null) account.createEvent(event) else account.saveEdit(original, event)
+                }
+                Toast.makeText(this@EventEditActivity, "iCloud change queued for sync", Toast.LENGTH_LONG).show()
+                setResult(RESULT_OK)
+                finish()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                btnSave.isEnabled = true
+                Toast.makeText(this@EventEditActivity,
+                    if (e is IllegalArgumentException) e.message
+                    else "Could not queue iCloud change. Check the calendar, time, and supported edit options.",
+                    Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun saveLocalEvent(calendar: String, title: String, tag: String, applyToAll: Boolean) {
         val start = startHour * 60 + startMinute
         val end = endHour * 60 + endMinute
-        if (!isAllDay && (start !in 0..1439 || end !in 0..1439 || end <= start)) {
-            Toast.makeText(this, "End time must be after start time on the same day", Toast.LENGTH_LONG).show()
-            return
-        }
         val date = LocalDate.of(selectedDate.get(Calendar.YEAR), selectedDate.get(Calendar.MONTH) + 1,
             selectedDate.get(Calendar.DAY_OF_MONTH))
         val original = localOriginal
@@ -698,7 +923,8 @@ class EventEditActivity : AppCompatActivity() {
         val seriesDate = if (original != null && isRecurring && applyToAll && selectedOccurrence != null) {
             original.date.plusDays(ChronoUnit.DAYS.between(selectedOccurrence, date))
         } else date
-        val event = LocalEvent(
+        val timing = timingEvent(calendar, title, tag) ?: return
+        val event = timing.copy(
             id = original?.id ?: UUID.randomUUID().toString(),
             calendarId = calendar, title = title, date = seriesDate,
             startMinutes = if (isAllDay) 0 else start, endMinutes = if (isAllDay) 0 else end,
@@ -706,7 +932,8 @@ class EventEditActivity : AppCompatActivity() {
             description = etDescription.text.toString().trim(), tag = tag,
             recurrence = original?.recurrence ?: RECURRENCE_OPTIONS[spinnerRecurrence.selectedItemPosition].second
                 .removePrefix("RRULE:FREQ="),
-            reminders = selectedReminderMinutes().distinct()
+            reminders = selectedReminderMinutes().distinct(),
+            endDate = selectedEndDate.plusDays(ChronoUnit.DAYS.between(date, seriesDate))
         )
         try {
             val singleOccurrence = if (original != null && isRecurring && !applyToAll) selectedOccurrence else null
@@ -727,7 +954,46 @@ class EventEditActivity : AppCompatActivity() {
         }
     }
 
+    private fun timingEvent(calendar: String, title: String, tag: String): LocalEvent? {
+        fun second(field: EditText): Int? {
+            val value = field.text.toString().toIntOrNull()
+            if (value == null || value !in 0..59) {
+                field.error = "Enter seconds from 0 to 59"
+                field.requestFocus()
+                return null
+            }
+            return value
+        }
+        val startSecond = if (isAllDay) 0 else second(etStartSecond) ?: return null
+        val endSecond = if (isAllDay) 0 else second(etEndSecond) ?: return null
+        val event = LocalEvent(UUID.randomUUID().toString(), calendar, title, dateValue(),
+            if (isAllDay) 0 else startHour * 60 + startMinute, if (isAllDay) 0 else endHour * 60 + endMinute,
+            isAllDay, etLocation.text.toString().trim(), etDescription.text.toString().trim(), tag, "",
+            emptyList(), endDate = selectedEndDate, startSecond = startSecond, endSecond = endSecond)
+        return try {
+            event.validateTiming()
+            if (!isAllDay) {
+                val zone = java.time.ZoneId.systemDefault()
+                require(listOf(event.startAt(), event.endAt()).all { zone.rules.getValidOffsets(it).size == 1 }) {
+                    "The selected time is ambiguous or does not exist in this time zone"
+                }
+            }
+            event
+        } catch (e: IllegalArgumentException) {
+            Toast.makeText(this, e.message, Toast.LENGTH_LONG).show()
+            null
+        }
+    }
+
     private fun confirmDelete() {
+        if (calendarId.startsWith(ICloudAccount.PREFIX)) {
+            android.app.AlertDialog.Builder(this).setTitle("Delete iCloud event?")
+                .setMessage(if (isRecurring) "Delete the entire series? This will sync to iCloud."
+                    else "Delete this event? This will sync to iCloud.")
+                .setPositiveButton("Delete") { _, _ -> deleteICloudEvent() }
+                .setNegativeButton("Cancel", null).create().showWithDpadFocusHighlight()
+            return
+        }
         val msg = if (isRecurring)
             "Delete this occurrence only, or all occurrences?"
         else
@@ -755,6 +1021,25 @@ class EventEditActivity : AppCompatActivity() {
             builder.setNegativeButton("Cancel") { d, _ -> d.dismiss() }
         }
         builder.create().showWithDpadFocusHighlight()
+    }
+
+    private fun deleteICloudEvent() {
+        val original = iCloudOriginal ?: return
+        btnDelete.isEnabled = false
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { ICloudAccount.get(this@EventEditActivity).deleteEvent(original) }
+                Toast.makeText(this@EventEditActivity, "iCloud deletion queued for sync", Toast.LENGTH_LONG).show()
+                setResult(RESULT_OK)
+                finish()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                btnDelete.isEnabled = true
+                Toast.makeText(this@EventEditActivity, "Could not queue iCloud deletion; reopen and sync",
+                    Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun deleteEvent(allOccurrences: Boolean) {

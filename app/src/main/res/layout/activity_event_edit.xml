@@ -102,7 +102,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Date"
+            android:text="Start date"
             android:textColor="?attr/calendarTextPrimary"
             android:textSize="20sp"
             android:textStyle="bold"
@@ -116,6 +116,13 @@
             android:text="Select Date"
             android:textColor="?attr/calendarTextPrimary"
             android:textSize="16sp"/>
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="End date (last day for all-day events)" android:textSize="16sp"
+            android:textColor="?attr/calendarTextPrimary" android:layout_marginTop="12dp" />
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnEndDate"
+            style="@style/CalendarMenuRow" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Select end date" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -178,6 +185,28 @@
             android:textColor="?attr/calendarTextPrimary"
             android:textSize="16sp"/>
 
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnSeconds"
+            style="@style/CalendarMenuRow" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Seconds  ›" />
+        <LinearLayout android:id="@+id/startSecondsRow" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="center_vertical" android:visibility="gone">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:text="Start seconds (0–59)" android:textColor="?attr/calendarTextPrimary" />
+            <EditText android:id="@+id/etStartSecond" android:layout_width="64dp"
+                android:layout_height="wrap_content" android:inputType="number" android:maxLength="2"
+                android:text="0" android:contentDescription="Start seconds" android:selectAllOnFocus="true"
+                android:textColor="?attr/calendarTextPrimary" android:backgroundTint="?attr/calendarInputTint" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/endSecondsRow" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="center_vertical" android:visibility="gone">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:text="End seconds (0–59)" android:textColor="?attr/calendarTextPrimary" />
+            <EditText android:id="@+id/etEndSecond" android:layout_width="64dp"
+                android:layout_height="wrap_content" android:inputType="number" android:maxLength="2"
+                android:text="0" android:contentDescription="End seconds" android:selectAllOnFocus="true"
+                android:textColor="?attr/calendarTextPrimary" android:backgroundTint="?attr/calendarInputTint" />
+        </LinearLayout>
+
         <!-- RECURRING EVENT BANNER -->
         <LinearLayout
             android:id="@+id/recurringBanner"
@@ -198,6 +227,7 @@
                 android:textStyle="bold"/>
 
             <TextView
+                android:id="@+id/recurringScopeInfo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="By default, only this occurrence will be changed."

@@ -21,16 +21,16 @@ class IcsImportTest {
     }
 
     @Test
-    fun unsupportedRecurrenceAndMultiDayEventsAreRejected() {
+    fun unsupportedRecurrenceIsRejectedAndMultiDayEventsPreserveEndDates() {
         val file = IcsExport.local("Device", listOf(source))
         assertThrows(IllegalArgumentException::class.java) {
             IcsParser.importEvents(file.replace("FREQ=WEEKLY", "FREQ=WEEKLY;COUNT=4"), "local:default")
         }
 
         val day = IcsExport.local("Device", listOf(source.copy(allDay = true, recurrence = "", excludedDates = emptySet())))
-        assertThrows(IllegalArgumentException::class.java) {
-            IcsParser.importEvents(day.replace("DTEND;VALUE=DATE:20300102", "DTEND;VALUE=DATE:20300103"), "local:default")
-        }
+        val imported = IcsParser.importEvents(day.replace("DTEND;VALUE=DATE:20300102",
+            "DTEND;VALUE=DATE:20300103"), "local:default").single()
+        assertEquals(LocalDate.of(2030, 1, 2), imported.endDate)
     }
 
     @Test

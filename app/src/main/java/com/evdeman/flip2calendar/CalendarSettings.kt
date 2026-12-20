@@ -16,6 +16,11 @@ object CalendarSettings {
     const val KEY_DEFAULT_AGENDA = "default_agenda"
     const val KEY_SHOW_GOOGLE_EVENTS = "show_google_events"
     const val KEY_SHOW_ICAL_EVENTS = "show_ical_events"
+    const val KEY_SHOW_ICLOUD_EVENTS = "show_icloud_events"
+    const val KEY_SHOW_ICLOUD_DIAGNOSTICS = "show_icloud_diagnostics"
+    const val KEY_SHOW_GOOGLE_DIAGNOSTICS = "show_google_diagnostics"
+    const val KEY_SHOW_ICAL_DIAGNOSTICS = "show_ical_diagnostics"
+    const val KEY_SHOW_DEVICE_DIAGNOSTICS = "show_device_diagnostics"
     val syncIntervals = listOf(0, 15, 60, 360, 720, 1440)
     val themeNames = listOf("Dark", "High contrast yellow", "Ocean", "Plum",
         "Studio", "Forest", "Midnight", "Miami", "Light", "Ice", "Stormtrooper", "SicEm", "Ember")

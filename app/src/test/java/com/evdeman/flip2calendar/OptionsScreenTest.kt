@@ -34,6 +34,52 @@ import org.json.JSONObject
 @Config(sdk = [29], qualifiers = "w240dp-h320dp")
 class OptionsScreenTest {
     @Test
+    fun compactAboutFitsSmallScreenAndOffersDetailedHelp() {
+        val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
+        val activity = controller.get()
+        activity.findViewById<Button>(R.id.btnAbout).performClick()
+        val root = activity.findViewById<View>(android.R.id.content)
+        val density = activity.resources.displayMetrics.density
+        root.measure(View.MeasureSpec.makeMeasureSpec((240 * density).toInt(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec((320 * density).toInt(), View.MeasureSpec.EXACTLY))
+        root.layout(0, 0, (240 * density).toInt(), (320 * density).toInt())
+        assertTrue(activity.findViewById<View>(R.id.settingsAbout).height <= (240 * density).toInt())
+        activity.findViewById<Button>(R.id.btnCalendarHelp).performClick()
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog() as AlertDialog
+        assertEquals(3, dialog.listView.adapter.count)
+        controller.pause().stop().destroy()
+    }
+
+    @Test
+    fun eachSourceHasDefaultOffDiagnosticsUnderViewAndDevicePageSurvivesRecreation() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
+        val activity = controller.get()
+        activity.findViewById<Button>(R.id.btnViewSettings).performClick()
+        for ((button, toggle, key) in listOf(
+            Triple(R.id.btnGoogleView, R.id.switchGoogleDiagnostics, CalendarSettings.KEY_SHOW_GOOGLE_DIAGNOSTICS),
+            Triple(R.id.btnIcalView, R.id.switchIcalDiagnostics, CalendarSettings.KEY_SHOW_ICAL_DIAGNOSTICS),
+            Triple(R.id.btnICloudView, R.id.switchICloudDiagnostics, CalendarSettings.KEY_SHOW_ICLOUD_DIAGNOSTICS),
+            Triple(R.id.btnDeviceView, R.id.switchDeviceDiagnostics, CalendarSettings.KEY_SHOW_DEVICE_DIAGNOSTICS)
+        )) {
+            activity.findViewById<Button>(button).performClick()
+            val setting = activity.findViewById<Switch>(toggle)
+            assertEquals(false, setting.isChecked)
+            setting.isChecked = true
+            assertTrue(prefs.getBoolean(key, false))
+            activity.onBackPressedDispatcher.onBackPressed()
+            assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.settingsView).visibility)
+        }
+        activity.findViewById<Button>(R.id.btnDeviceView).performClick()
+        controller.recreate()
+        assertEquals(View.VISIBLE, controller.get().findViewById<View>(R.id.settingsDeviceView).visibility)
+        assertTrue(controller.get().findViewById<Switch>(R.id.switchDeviceDiagnostics).isChecked)
+        controller.pause().stop().destroy()
+    }
+
+    @Test
     fun categoryLabelsFitWithoutEllipsizingOnSmallScreen() {
         val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
         val activity = controller.get()
@@ -44,7 +90,7 @@ class OptionsScreenTest {
         root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
         root.layout(0, 0, width, height)
-        for (id in listOf(R.id.btnViewSettings, R.id.btnFeedSettings, R.id.btnImportExportSettings, R.id.btnUpdateSettings, R.id.btnAbout)) {
+        for (id in listOf(R.id.btnViewSettings, R.id.btnFeedSettings, R.id.btnAccounts, R.id.btnUpdateSettings, R.id.btnAbout)) {
             val row = activity.findViewById<Button>(id)
             val text = row.layout
             assertTrue("${row.text} is too short", row.height - row.compoundPaddingTop - row.compoundPaddingBottom >= text.height)
@@ -123,13 +169,14 @@ class OptionsScreenTest {
     fun importExportAndNotificationPagesReturnToTheirParents() {
         val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
         val activity = controller.get()
+        activity.findViewById<Button>(R.id.btnFeedSettings).performClick()
         activity.findViewById<Button>(R.id.btnImportExportSettings).performClick()
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.settingsImportExport).visibility)
         activity.findViewById<Button>(R.id.btnWriteIcal).performClick()
         activity.onBackPressedDispatcher.onBackPressed()
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.settingsImportExport).visibility)
         activity.onBackPressedDispatcher.onBackPressed()
-        activity.findViewById<Button>(R.id.btnFeedSettings).performClick()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.settingsFeeds).visibility)
         activity.findViewById<Button>(R.id.btnNotificationSettings).performClick()
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.settingsNotifications).visibility)
         activity.onBackPressedDispatcher.onBackPressed()
@@ -155,17 +202,79 @@ class OptionsScreenTest {
             }
         }
         activity.findViewById<Button>(R.id.btnViewSettings).performClick()
-        checkRows(R.id.btnAgendaSettings, R.id.btnGoogleView, R.id.btnIcalView)
+        checkRows(R.id.btnAgendaSettings, R.id.btnGoogleView, R.id.btnIcalView, R.id.btnICloudView)
         activity.onBackPressedDispatcher.onBackPressed()
         activity.findViewById<Button>(R.id.btnFeedSettings).performClick()
         checkRows(R.id.btnNotificationSettings)
         activity.findViewById<Button>(R.id.btnNotificationSettings).performClick()
         checkRows(R.id.btnFeedAlerts, R.id.btnSystemNotifications)
         activity.onBackPressedDispatcher.onBackPressed()
-        activity.onBackPressedDispatcher.onBackPressed()
         activity.findViewById<Button>(R.id.btnImportExportSettings).performClick()
         checkRows(R.id.btnImportFile, R.id.btnReceiveLocalSend, R.id.btnWriteIcal)
         controller.pause().stop().destroy()
+    }
+
+    @Test
+    fun accountsAndCalendarsHaveDistinctNavigationAndOrderedRows() {
+        val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
+        val activity = controller.get()
+        val feeds = activity.findViewById<ViewGroup>(R.id.settingsFeeds)
+        assertEquals(listOf(R.id.spinnerSync, R.id.btnManageFeeds, R.id.btnNotificationSettings, R.id.btnImportExportSettings),
+            (0 until feeds.childCount).map { feeds.getChildAt(it).id }.filter { it != View.NO_ID })
+        activity.findViewById<Button>(R.id.btnAccounts).performClick()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.settingsAccounts).visibility)
+        activity.findViewById<Button>(R.id.btnConnectionSettings).performClick()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.settingsConnections).visibility)
+        activity.onBackPressedDispatcher.onBackPressed()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.settingsAccounts).visibility)
+        activity.onBackPressedDispatcher.onBackPressed()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.settingsHome).visibility)
+        controller.pause().stop().destroy()
+        val intent = android.content.Intent(activity, OptionsActivity::class.java)
+            .putExtra(OptionsActivity.EXTRA_OPEN_ACCOUNTS, true)
+        val direct = Robolectric.buildActivity(OptionsActivity::class.java, intent).setup()
+        assertEquals(View.VISIBLE, direct.get().findViewById<View>(R.id.settingsAccounts).visibility)
+        direct.get().onBackPressedDispatcher.onBackPressed()
+        assertEquals(View.VISIBLE, direct.get().findViewById<View>(R.id.settingsHome).visibility)
+        direct.pause().stop().destroy()
+    }
+
+    @Test
+    fun iCloudViewDefaultsAndAlertsHaveSingleSettingsLocation() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().remove(CalendarSettings.KEY_SHOW_ICLOUD_EVENTS)
+            .remove(CalendarSettings.KEY_SHOW_ICLOUD_DIAGNOSTICS).commit()
+        context.getSharedPreferences("icloud_reminder_settings", Context.MODE_PRIVATE).edit().clear().commit()
+        val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
+        val activity = controller.get()
+        activity.findViewById<Button>(R.id.btnViewSettings).performClick()
+        activity.findViewById<Button>(R.id.btnICloudView).performClick()
+        val events = activity.findViewById<Switch>(R.id.switchICloudEvents)
+        val diagnostics = activity.findViewById<Switch>(R.id.switchICloudDiagnostics)
+        assertTrue(events.isChecked)
+        assertEquals(false, diagnostics.isChecked)
+        events.isChecked = false
+        diagnostics.isChecked = true
+        assertEquals(false, prefs.getBoolean(CalendarSettings.KEY_SHOW_ICLOUD_EVENTS, true))
+        assertTrue(prefs.getBoolean(CalendarSettings.KEY_SHOW_ICLOUD_DIAGNOSTICS, false))
+        val saved = android.os.Bundle()
+        controller.saveInstanceState(saved).pause().stop().destroy()
+        val restored = Robolectric.buildActivity(OptionsActivity::class.java).create(saved).start().resume().visible()
+        assertEquals(View.VISIBLE, restored.get().findViewById<View>(R.id.settingsICloudView).visibility)
+        assertTrue(restored.get().findViewById<Switch>(R.id.switchICloudDiagnostics).isChecked)
+        val recreated = restored.get()
+        recreated.onBackPressedDispatcher.onBackPressed()
+        assertEquals(View.VISIBLE, recreated.findViewById<View>(R.id.settingsView).visibility)
+        recreated.onBackPressedDispatcher.onBackPressed()
+        recreated.findViewById<Button>(R.id.btnFeedSettings).performClick()
+        recreated.findViewById<Button>(R.id.btnNotificationSettings).performClick()
+        val alerts = recreated.findViewById<Switch>(R.id.switchICloudAlerts)
+        assertEquals(false, alerts.isChecked)
+        alerts.isChecked = true
+        assertTrue(ICloudReminders.enabled(context))
+        alerts.isChecked = false
+        restored.pause().stop().destroy()
     }
 
     @Test

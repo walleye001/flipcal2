@@ -22,7 +22,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Choose remote iCalendar feeds, optionally configure Google Calendar, or use both. Remote feeds need no Google account or credentials."
+            android:text="@string/calendar_sources_intro"
             android:textColor="?attr/calendarTextSecondary"
             android:textSize="16sp"
             android:layout_marginBottom="24dp"/>
@@ -32,10 +32,15 @@
             style="@style/CalendarMenuRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Use Remote iCalendar Feeds"
+            android:text="Manage calendars / feeds"
             android:textColor="?attr/calendarTextPrimary"
             android:textSize="16sp"
             android:layout_marginBottom="24dp"/>
+
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnSetupAccounts"
+            style="@style/CalendarMenuRow" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Google / iCloud accounts"
+            android:layout_marginBottom="16dp" />
 
         <TextView
             android:layout_width="match_parent"

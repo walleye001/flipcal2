@@ -39,7 +39,7 @@
         android:paddingStart="6dp"
         android:paddingEnd="6dp"
         android:paddingTop="2dp"
-        android:text="OK: expand Google or open options."
+        android:text="Expand a source to manage calendars. Sync refreshes all enabled sources."
         android:textColor="?attr/calendarTextMuted"
         android:textSize="12sp" />
 

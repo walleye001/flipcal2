@@ -25,12 +25,22 @@ internal fun refreshEnabledFeeds(
     }
 }
 
+internal fun refreshProvider(work: () -> Unit, onFailure: () -> Unit) {
+    if (Thread.currentThread().isInterrupted) throw InterruptedException()
+    try {
+        work()
+    } catch (e: Exception) {
+        if (e is InterruptedException || Thread.currentThread().isInterrupted) throw InterruptedException()
+        onFailure()
+    }
+}
+
 class IcsFeedRefreshService : JobService() {
     companion object {
         private const val JOB_ID = 73102
         private const val TAG = "IcsFeedRefresh"
 
-        fun updateSchedule(context: Context) {
+        fun updateSchedule(context: Context, iCloudEnabled: Boolean? = null) {
             val scheduler = context.getSystemService(JobScheduler::class.java)
             val minutes = CalendarSettings.syncMinutes(context)
             if (minutes !in CalendarSettings.syncIntervals) {
@@ -38,7 +48,13 @@ class IcsFeedRefreshService : JobService() {
                 return
             }
             val googleEnabled = GoogleSettings.enabled(context) && GoogleSettings.connected(context)
-            if (minutes == 0 || (IcsFeedRepository(context).feeds().none { it.enabled } && !googleEnabled)) {
+            val selectedICloud = iCloudEnabled ?: try {
+                ICloudAccount.get(context).state()?.selected != null
+            } catch (_: Exception) {
+                // Keep the job until account state can be checked again.
+                true
+            }
+            if (minutes == 0 || (IcsFeedRepository(context).feeds().none { it.enabled } && !googleEnabled && !selectedICloud)) {
                 scheduler.cancel(JOB_ID)
             } else if (scheduler.getPendingJob(JOB_ID)?.intervalMillis != TimeUnit.MINUTES.toMillis(minutes.toLong())) {
                 val job = JobInfo.Builder(JOB_ID, ComponentName(context, IcsFeedRefreshService::class.java))
@@ -65,26 +81,31 @@ class IcsFeedRefreshService : JobService() {
         val run = Run(params)
         run.thread = Thread {
             try {
-                val repository = IcsFeedRepository(applicationContext)
-                refreshEnabledFeeds(repository.feeds(), {
-                    repository.refresh(it)
-                    IcsFeedReminderScheduler.rescheduleFeed(applicationContext, it.id)
-                }) { feed, error ->
-                    Log.w(TAG, "Feed ${feed.id} refresh failed", error)
-                }
-                if (GoogleSettings.enabled(applicationContext) && GoogleSettings.connected(applicationContext)) {
-                    try {
+                refreshProvider({
+                    val repository = IcsFeedRepository(applicationContext)
+                    refreshEnabledFeeds(repository.feeds(), {
+                        repository.refresh(it)
+                        IcsFeedReminderScheduler.rescheduleFeed(applicationContext, it.id)
+                    }) { feed, error ->
+                        Log.w(TAG, "Feed ${feed.id} refresh failed", error)
+                    }
+                }) { Log.w(TAG, "Feed refresh failed") }
+                refreshProvider({
+                    if (GoogleSettings.enabled(applicationContext) && GoogleSettings.connected(applicationContext)) {
                         val today = java.time.LocalDate.now()
                         val result = GoogleCalendarRepository(applicationContext)
                             .refresh(today.minusDays(30), today.plusDays(60), true)
                         if (result.failures.isNotEmpty()) Log.w(TAG, "Google calendar failures: ${result.failures.joinToString()}")
                         GoogleReminders.reschedule(applicationContext)
-                    } catch (e: InterruptedException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Google refresh failed", e)
                     }
-                }
+                }) { Log.w(TAG, "Google refresh failed") }
+                refreshProvider({
+                    val account = ICloudAccount.get(applicationContext)
+                    if (account.state()?.selected != null) {
+                        account.sync()
+                        account.refreshDisplayCache(notifyAfterSync = true)
+                    }
+                }) { Log.w(TAG, "iCloud refresh failed") }
             } catch (e: InterruptedException) {
                 Log.i(TAG, "Feed refresh stopped")
             } catch (e: Exception) {

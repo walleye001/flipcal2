@@ -23,6 +23,45 @@ class GoogleCalendarTest {
     private val context = RuntimeEnvironment.getApplication()
 
     @Test
+    fun createsGoogleCalendarsAndReportsPermissionFailuresWithoutCachingSuccess() {
+        context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE).edit().clear()
+            .putString(MainActivity.KEY_ACCESS_TOKEN, "synthetic").commit()
+        GoogleSettings.clearCache(context)
+        val repository = GoogleCalendarRepository(context) { request ->
+            assertEquals("POST", request.method)
+            assertEquals("/calendar/v3/calendars", request.url.encodedPath)
+            val buffer = okio.Buffer()
+            request.body!!.writeTo(buffer)
+            assertEquals("Family", JSONObject(buffer.readUtf8()).getString("summary"))
+            GoogleHttpResponse(200, """{"id":"created","summary":"Family","timeZone":"UTC"}""")
+        }
+        assertEquals("created", repository.createCalendar("Family").id)
+        assertEquals("created", repository.cachedCalendars().single().id)
+        assertFalse(repository.cachedCalendars().single().isReadOnly)
+        val denied = GoogleCalendarRepository(context) { GoogleHttpResponse(403, "") }
+        assertThrows(IOException::class.java) { denied.createCalendar("Denied") }
+        assertEquals(listOf("created"), repository.cachedCalendars().map { it.id })
+    }
+
+    @Test
+    fun multiDayGoogleEventsDisplayAcrossDaysAndKeepOriginalTimingForEditing() {
+        context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE).edit().clear()
+            .putString(MainActivity.KEY_ACCESS_TOKEN, "synthetic").commit()
+        GoogleSettings.clearCache(context)
+        val repository = GoogleCalendarRepository(context) { request ->
+            GoogleHttpResponse(200, if (request.url.encodedPath.endsWith("/calendarList"))
+                """{"items":[{"id":"calendar","summary":"Calendar","accessRole":"owner"}]}"""
+            else """{"items":[{"id":"all-day","start":{"date":"2030-01-01"},"end":{"date":"2030-01-04"}}]}""")
+        }
+        val from = LocalDate.of(2030, 1, 2)
+        val through = from.plusDays(2)
+        val events = repository.refresh(from, through, true).events
+        assertEquals(listOf("2030-01-02", "2030-01-03"), events.map { it.dateKey })
+        assertTrue(events.all { it.occurrenceDateKey == "2030-01-01" && it.allDayEndDate == "2030-01-04" })
+        assertEquals(events, repository.cached(from, through))
+    }
+
+    @Test
     fun syncRefreshesTokensCachesEventsAndRespectsCalendarToggles() {
         val prefs = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().clear().putString(MainActivity.KEY_ACCESS_TOKEN, "expired")

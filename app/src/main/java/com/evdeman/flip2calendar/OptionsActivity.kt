@@ -21,6 +21,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 internal fun installedChangelog(fetch: (String) -> JSONObject): String {
@@ -38,6 +39,9 @@ class OptionsActivity : AppCompatActivity() {
         const val KEY_DAYS_AHEAD = "days_ahead"
         const val DEFAULT_DAYS_AHEAD = 7
         const val OPEN_AGENDA = "open_agenda"
+        const val EXTRA_OPEN_ACCOUNTS = "open_accounts"
+        const val EXTRA_ACCOUNT_PROVIDER = "account_provider"
+        private val googleSettingsExecutor = Executors.newSingleThreadExecutor()
     }
 
     private lateinit var switchHolidays: Switch
@@ -94,13 +98,31 @@ class OptionsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnAgendaSettings).setOnClickListener { showPage(R.id.settingsAgenda, "Agenda view") }
         findViewById<Button>(R.id.btnGoogleView).setOnClickListener { showPage(R.id.settingsGoogleView, "Google Calendar") }
         findViewById<Button>(R.id.btnIcalView).setOnClickListener { showPage(R.id.settingsIcalView, "iCal feeds") }
+        findViewById<Button>(R.id.btnICloudView).setOnClickListener { showPage(R.id.settingsICloudView, "iCloud calendar") }
+        findViewById<Button>(R.id.btnDeviceView).setOnClickListener { showPage(R.id.settingsDeviceView, "Device calendars") }
         findViewById<Button>(R.id.btnFeedSettings).setOnClickListener { showPage(R.id.settingsFeeds, "Calendars") }
         findViewById<Button>(R.id.btnNotificationSettings).setOnClickListener { showPage(R.id.settingsNotifications, "Notifications") }
+        findViewById<Button>(R.id.btnAccounts).setOnClickListener { showPage(R.id.settingsAccounts, "Accounts") }
         findViewById<Button>(R.id.btnConnectionSettings).setOnClickListener { showPage(R.id.settingsConnections, "Google") }
+        findViewById<Button>(R.id.btnICloudAccount).setOnClickListener {
+            ICloudManagerUi(this, scope, ICloudAccount.get(this)) {
+                Toast.makeText(this, it, Toast.LENGTH_LONG).show()
+                updateResult()
+            }.open()
+        }
         findViewById<Button>(R.id.btnUpdateSettings).setOnClickListener { showPage(R.id.settingsUpdates, "Updates") }
         findViewById<Button>(R.id.btnImportExportSettings).setOnClickListener { showPage(R.id.settingsImportExport, "Import / Export") }
         findViewById<Button>(R.id.btnWriteIcal).setOnClickListener { showPage(R.id.settingsWriteIcal, "iCal workaround") }
         findViewById<Button>(R.id.btnAbout).setOnClickListener { showPage(R.id.settingsAbout, "About") }
+        findViewById<Button>(R.id.btnCalendarHelp).setOnClickListener {
+            val topics = arrayOf("Accounts & calendars", "Editing & transfers", "Sync & diagnostics")
+            androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Calendar help")
+                .setItems(topics) { _, index ->
+                    val text = listOf(R.string.calendar_account_help, R.string.calendar_edit_help, R.string.calendar_sync_help)[index]
+                    androidx.appcompat.app.AlertDialog.Builder(this).setTitle(topics[index])
+                        .setMessage(text).setPositiveButton("Close", null).create().showWithDpadFocusHighlight()
+                }.setNegativeButton("Close", null).create().showWithDpadFocusHighlight()
+        }
         findViewById<Button>(R.id.btnImportFile).setOnClickListener { importer.file() }
         findViewById<Button>(R.id.btnReceiveLocalSend).setOnClickListener {
             importer.chooseCalendar { LocalSendReceiveFlow(this) { updateResult() }.receive(it) }
@@ -149,9 +171,17 @@ class OptionsActivity : AppCompatActivity() {
         val defaultAgenda = findViewById<Switch>(R.id.switchDefaultAgenda)
         val googleEvents = findViewById<Switch>(R.id.switchGoogleEvents)
         val icalEvents = findViewById<Switch>(R.id.switchIcalEvents)
+        val iCloudEvents = findViewById<Switch>(R.id.switchICloudEvents)
+        val iCloudDiagnostics = findViewById<Switch>(R.id.switchICloudDiagnostics)
+        val iCloudAlerts = findViewById<Switch>(R.id.switchICloudAlerts)
+        val googleEnabled = findViewById<Switch>(R.id.switchGoogleEnabled)
         defaultAgenda.isChecked = prefs.getBoolean(CalendarSettings.KEY_DEFAULT_AGENDA, false)
         googleEvents.isChecked = prefs.getBoolean(CalendarSettings.KEY_SHOW_GOOGLE_EVENTS, true)
         icalEvents.isChecked = prefs.getBoolean(CalendarSettings.KEY_SHOW_ICAL_EVENTS, true)
+        iCloudEvents.isChecked = prefs.getBoolean(CalendarSettings.KEY_SHOW_ICLOUD_EVENTS, true)
+        iCloudDiagnostics.isChecked = prefs.getBoolean(CalendarSettings.KEY_SHOW_ICLOUD_DIAGNOSTICS, false)
+        iCloudAlerts.isChecked = ICloudReminders.enabled(this)
+        googleEnabled.isChecked = GoogleSettings.enabled(this)
         daysAhead = prefs.getInt(KEY_DAYS_AHEAD, DEFAULT_DAYS_AHEAD)
         tvDaysCount.text = daysAhead.toString()
         historyDays = CalendarSettings.historyDays(this)
@@ -180,6 +210,48 @@ class OptionsActivity : AppCompatActivity() {
         icalEvents.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean(CalendarSettings.KEY_SHOW_ICAL_EVENTS, checked).apply()
             updateResult()
+        }
+        iCloudEvents.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean(CalendarSettings.KEY_SHOW_ICLOUD_EVENTS, checked).apply()
+            updateResult()
+        }
+        iCloudDiagnostics.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean(CalendarSettings.KEY_SHOW_ICLOUD_DIAGNOSTICS, checked).apply()
+            updateResult()
+        }
+        listOf(
+            R.id.switchGoogleDiagnostics to CalendarSettings.KEY_SHOW_GOOGLE_DIAGNOSTICS,
+            R.id.switchIcalDiagnostics to CalendarSettings.KEY_SHOW_ICAL_DIAGNOSTICS,
+            R.id.switchDeviceDiagnostics to CalendarSettings.KEY_SHOW_DEVICE_DIAGNOSTICS
+        ).forEach { (id, key) ->
+            findViewById<Switch>(id).apply {
+                isChecked = prefs.getBoolean(key, false)
+                setOnCheckedChangeListener { _, checked ->
+                    prefs.edit().putBoolean(key, checked).apply()
+                    updateResult()
+                }
+            }
+        }
+        iCloudAlerts.setOnCheckedChangeListener { _, checked ->
+            ICloudReminders.setEnabled(this, checked)
+            updateResult()
+        }
+        googleEnabled.setOnCheckedChangeListener { _, checked ->
+            GoogleSettings.setEnabled(this, checked)
+            googleSettingsChanged()
+        }
+        findViewById<Button>(R.id.btnForgetGoogle).setOnClickListener {
+            androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Forget Google credentials?")
+                .setMessage("Remove credentials from this phone? Google account access must be revoked separately.")
+                .setPositiveButton("Forget") { _, _ ->
+                    try {
+                        GoogleSettings.forget(this)
+                        googleEnabled.isChecked = GoogleSettings.enabled(this)
+                        googleSettingsChanged()
+                    } catch (e: java.io.IOException) {
+                        Toast.makeText(this, "Could not forget Google credentials: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }.setNegativeButton("Cancel", null).create().showWithDpadFocusHighlight()
         }
         var ignoreInvalidSyncSelection = syncIndex < 0
         sync.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -245,8 +317,11 @@ class OptionsActivity : AppCompatActivity() {
                 R.id.settingsAgenda -> "Agenda view"
                 R.id.settingsGoogleView -> "Google Calendar"
                 R.id.settingsIcalView -> "iCal feeds"
+                R.id.settingsICloudView -> "iCloud calendar"
+                R.id.settingsDeviceView -> "Device calendars"
                 R.id.settingsFeeds -> "Calendars"
                 R.id.settingsNotifications -> "Notifications"
+                R.id.settingsAccounts -> "Accounts"
                 R.id.settingsConnections -> "Google"
                 R.id.settingsUpdates -> "Updates"
                 R.id.settingsImportExport -> "Import / Export"
@@ -255,7 +330,14 @@ class OptionsActivity : AppCompatActivity() {
                 else -> "Settings"
             }
             showPage(page, title)
-        }
+        } ?: if (intent.getBooleanExtra(EXTRA_OPEN_ACCOUNTS, false)) {
+            showPage(R.id.settingsAccounts, "Accounts")
+            when (intent.getStringExtra(EXTRA_ACCOUNT_PROVIDER)) {
+                "google" -> showPage(R.id.settingsConnections, "Google")
+                "icloud" -> findViewById<Button>(R.id.btnICloudAccount).performClick()
+                else -> Unit
+            }
+        } else Unit
     }
 
     private fun updateResult(openAgenda: Boolean = false) {
@@ -277,8 +359,8 @@ class OptionsActivity : AppCompatActivity() {
 
     private fun showPage(id: Int, title: String) {
         currentPage = id
-        listOf(R.id.settingsHome, R.id.settingsView, R.id.settingsAgenda, R.id.settingsGoogleView, R.id.settingsIcalView,
-            R.id.settingsFeeds, R.id.settingsNotifications, R.id.settingsConnections, R.id.settingsUpdates,
+        listOf(R.id.settingsHome, R.id.settingsView, R.id.settingsAgenda, R.id.settingsGoogleView, R.id.settingsIcalView, R.id.settingsICloudView, R.id.settingsDeviceView,
+            R.id.settingsFeeds, R.id.settingsNotifications, R.id.settingsAccounts, R.id.settingsConnections, R.id.settingsUpdates,
             R.id.settingsImportExport, R.id.settingsWriteIcal, R.id.settingsAbout).forEach {
             findViewById<View>(it).visibility = if (it == id) View.VISIBLE else View.GONE
         }
@@ -291,10 +373,29 @@ class OptionsActivity : AppCompatActivity() {
     private fun goBack() {
         when (currentPage) {
             R.id.settingsHome -> finish()
-            R.id.settingsAgenda, R.id.settingsGoogleView, R.id.settingsIcalView -> showPage(R.id.settingsView, "View")
-            R.id.settingsConnections, R.id.settingsNotifications -> showPage(R.id.settingsFeeds, "Calendars")
+            R.id.settingsAgenda, R.id.settingsGoogleView, R.id.settingsIcalView, R.id.settingsICloudView, R.id.settingsDeviceView -> showPage(R.id.settingsView, "View")
+            R.id.settingsConnections -> showPage(R.id.settingsAccounts, "Accounts")
+            R.id.settingsNotifications, R.id.settingsImportExport -> showPage(R.id.settingsFeeds, "Calendars")
             R.id.settingsWriteIcal -> showPage(R.id.settingsImportExport, "Import / Export")
             else -> showPage(R.id.settingsHome, "Settings")
+        }
+    }
+
+    private fun googleSettingsChanged() {
+        IcsFeedRefreshService.updateSchedule(this)
+        updateResult()
+        val app = applicationContext
+        googleSettingsExecutor.execute {
+            val error = try {
+                GoogleReminders.cancelAll(app)
+                if (GoogleSettings.enabled(app) && GoogleSettings.connected(app)) GoogleReminders.reschedule(app)
+                null
+            } catch (e: Exception) {
+                e.message ?: "Unknown error"
+            }
+            if (error != null) android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Toast.makeText(app, "Google reminder sync failed: $error", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
