@@ -41,7 +41,7 @@ Prerelease compared with **v2.0.0**. iCloud remains experimental; keep another c
 - Do not treat a queued or uncertain iCloud create as a confirmed copy. Preserve originals after interrupted transfers and advise checking the destination before retrying.
 - Preserve caches and existing reminder schedules on failed/incomplete refreshes.
 - Classify Google connection/DNS failures without logging hostnames, tokens, or calendar URLs in the new diagnostics.
-- Public builds no longer read OAuth values from a local secrets file into BuildConfig.
+- Public builds no longer read OAuth values from a local secrets file into BuildConfig; remove the obsolete build-time credentials template.
 - Publish a non-debuggable release-mode beta with the same signing certificate as v2.0.0 for in-place updates; no private signing key is included.
 - Exclude preferences and private files from Android cloud backup and device transfer, preventing Google tokens, feed URLs, and cached remote data from being copied. Keep local device-event database backup available.
 
@@ -54,3 +54,11 @@ Prerelease compared with **v2.0.0**. iCloud remains experimental; keep another c
 - Unconfirmed copies can still arrive later; verify the destination before retrying to avoid duplicates.
 - Google Calendar permissions are not supported by Google's documented google.com/device flow. Browser OAuth remains necessary for Google Calendar.
 - This beta is not a guarantee against compromise of a rooted phone, malicious apps with elevated access, or provider failures. Do not clear app data or uninstall without exporting important device events.
+
+### Release verification
+
+- 245 unit tests passed; the four optional fictional-data preview cases were run separately and rendered in Dark/Miami themes.
+- Android API 29/31 backup-rule tests cover legacy backup, cloud backup, and device transfer while preserving device-database eligibility.
+- The signed, non-debuggable release APK matches v2.0.0's signing certificate; release vital lint passes.
+- Source/history and APK checks found no account credentials or installation encryption/signing keys. Binary private-key-shaped hits were traced to unused public Google API Client test fixtures, not app secrets.
+- Full debug lint remains blocked by a pre-existing machine-local SDK-path property escaping error. This beta is not security-certified.
