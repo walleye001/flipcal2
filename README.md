@@ -381,13 +381,19 @@ Regenerate the fictional-data app previews with:
 
 The renderer is skipped during normal tests and does not use real accounts or phone data. Google's API dependency bundles unused public certificate-test fixtures and a certificate-only truststore; these are not the app's account, encryption, or signing secrets.
 
-### License and fork history
+### License and project history
 
-Maintained and extended by [walleye001](https://github.com/walleye001), building on [jevdemon/flip2calendar](https://github.com/jevdemon/flip2calendar).
+Independently maintained and extended by [walleye001](https://github.com/walleye001), building on [jevdemon/flip2calendar](https://github.com/jevdemon/flip2calendar).
 
-MIT; see [LICENSE](LICENSE). The upstream copyright/permission notice is preserved. Third-party dependency licenses apply separately.
+Ongoing development uses **MPL-2.0**; see [LICENSE](LICENSE). The original MIT copyright/permission notice and project attribution are preserved in [NOTICE](NOTICE). Third-party dependency licenses apply separately.
 
-Preserve applicable copyright and license notices when contributing or redistributing the app.
+Previously published MIT code and historical releases through v2.1.0-beta.1 retain their original permissions. All migrated release tags and APKs are unchanged.
+
+When distributing modifications to MPL-covered files, make their source available under MPL-2.0 and preserve applicable notices. APK distributions must tell recipients where to obtain the corresponding covered source. New contributions use MPL-2.0 unless explicitly identified otherwise; include the MPL source notice or a reference to the project license.
+
+Builds bundle the project `LICENSE` and `NOTICE` in APK assets. Keep the corresponding source available when publishing a new APK.
+
+MPL-2.0 allows commercial use and AI-assisted development. It does not require advance permission from either maintainer and does not prohibit AI training.
 
 </details>
 
@@ -397,4 +403,4 @@ Optional support helps keep flipcal2 maintained. Testing and contributions are a
 
 ---
 
-Maintained by <img src="app/src/main/res/drawable-nodpi/walleye.png" alt="Walleye fish" width="40" height="20"> [walleye001](https://github.com/walleye001) &middot; Based on [jevdemon's original app](https://github.com/jevdemon/flip2calendar) &middot; [MIT license](LICENSE)
+Maintained by <img src="app/src/main/res/drawable-nodpi/walleye.png" alt="Walleye fish" width="40" height="20"> [walleye001](https://github.com/walleye001) &middot; Based on [jevdemon's original app](https://github.com/jevdemon/flip2calendar) &middot; [MPL-2.0](LICENSE) &middot; [Upstream MIT notice](NOTICE)

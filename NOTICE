@@ -1,0 +1,52 @@
+flipcal2
+
+Maintained and extended by walleye001.
+Copyright (c) 2026 walleye001, for their contributions.
+
+Based on flip2calendar by John Evdeman (jevdemon):
+https://github.com/jevdemon/flip2calendar
+
+Current project source licensing
+------------------------------
+
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+The unmodified license is provided in LICENSE. This notice applies to
+the project source in this revision and its subsequent modifications,
+except components covered by their own license notices.
+
+This transition does not revoke any previously granted MIT permissions.
+Code previously distributed under MIT, including the historical release
+tags through v2.1.0-beta.1, remains available under those original grants.
+Historical tags and APKs have not been relicensed or rewritten.
+
+The upstream MIT copyright and permission notice is reproduced below.
+Third-party dependencies and separately licensed components retain their
+own copyright notices and licenses.
+
+Upstream MIT notice
+-------------------
+
+MIT License
+
+Copyright (c) 2026 John Evdeman
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

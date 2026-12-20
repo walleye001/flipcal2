@@ -61,6 +61,21 @@ android {
     }
 }
 
+abstract class PrepareLicenseAssets : Copy() {
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+}
+
+val prepareLicenseAssets by tasks.registering(PrepareLicenseAssets::class) {
+    from(rootProject.file("LICENSE"), rootProject.file("NOTICE"))
+    outputDirectory.set(layout.buildDirectory.dir("generated/licenseAssets"))
+    into(outputDirectory)
+}
+
+androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(prepareLicenseAssets) { it.outputDirectory }
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation(libs.androidx.core.ktx)
