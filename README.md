@@ -39,9 +39,11 @@ Rendered app views use sample events; appearance may vary by device and theme.
 ## Themes
 
 Make flipcal2 your own with 13 themes. Choose one under **Settings > View > Theme**. These previews are rendered app views with sample events; actual appearance may vary by device.
+<details>
+   <summary>See all themes in day view</summary>
 
 ![Day view previews of all 13 flipcal2 themes](docs/images/theme-previews-day.png)
-
+</details>
 <details>
 <summary>See all themes in week view</summary>
 
