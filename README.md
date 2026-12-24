@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/walleye001/flipcal2/releases/latest"><strong>Download stable</strong></a>
+  <a href="https://github.com/walleye001/flipcal2/releases/latest"><strong>Download latest release</strong></a>
   &nbsp;&middot;&nbsp;
-  <a href="https://github.com/walleye001/flipcal2/releases/tag/v2.1.0-beta.4"><strong>Try v2.1 beta</strong></a>
+  <a href="https://github.com/walleye001/flipcal2/releases/tag/v2.0.0"><strong>Previous v2.0.0</strong></a>
   &nbsp;&middot;&nbsp;
   <a href="#calendar-sources">Find your calendar</a>
   &nbsp;&middot;&nbsp;
@@ -19,10 +19,10 @@
 
 - **See what matters.** Choose your default day, week, month, or agenda view, with all-day events first and appointments in time order.
 - **Use the keys you already have.** Navigate with the D-pad, OK, and contextual soft keys. No touchscreen required.
-- **Bring your calendars together.** Follow iCal feeds, connect Google Calendar, add iCloud in the beta, or keep everything local.
-- **Make plans on the go.** Create supported events and set reminders; the beta adds overnight and multi-day editing.
-- **Keep useful information offline.** Device calendars need no account; saved iCloud events remain visible while the beta refreshes.
-- **Take your plans with you.** Import and export `.ics` files, send them with built-in LocalSend, or copy events between calendar types in the beta.
+- **Bring your calendars together.** Follow iCal feeds, connect Google Calendar, add experimental iCloud, or keep everything local.
+- **Make plans on the go.** Create supported events and set reminders, including overnight and multi-day events.
+- **Keep useful information offline.** Device calendars need no account; saved iCloud events remain visible while the app refreshes.
+- **Take your plans with you.** Import and export `.ics` files, send them with built-in LocalSend, or copy events between calendar types.
 
 <p align="center">
   <img src="docs/images/beta-icloud-calendar.png" alt="Your day at a glance: Dark theme with all-day and timed iCloud events in chronological order" width="210">
@@ -34,15 +34,15 @@
 
 **Compatibility:** Android 10 or later. TCL FLIP 2 users need a compatible AOSP setup. **Not for KaiOS.**
 
-**Choosing a version:** Stable v2.0.0 supports iCal, Google, and device calendars. iCloud, cross-calendar event copying, and the expanded timing editor are **v2.1 beta** features. The beta is experimental: keep another copy of important calendars and verify remote changes.
+**Current release:** The v2.1.0-beta.4 build is promoted as the latest release. Its tag, APK filename, and in-app version still say beta.4; the APK is unchanged. iCloud remains experimental: keep another copy of important calendars and verify remote changes. [v2.0.0](https://github.com/walleye001/flipcal2/releases/tag/v2.0.0) remains available.
 
 ## Getting started
 
-1. **Download and install** the stable or beta APK above. Android may ask you to allow installation from your browser or file manager.
+1. **Download and install** the release APK above. Android may ask you to allow installation from your browser or file manager.
 2. **Start without an account.** Open flipcal2, choose **+New**, and save an event in a device calendar.
 3. **Make it yours.** Choose your default view and theme under **Settings > View > Preferences**, then add the calendars you want to follow.
 
-Beta.3 offers a short setup guide on a fresh installation. Skip the entire guide or individual customization/calendar steps; no account is required. Updates do not reopen it. Run it again under **Settings > About > Help > Setup guide**.
+The app offers a short setup guide on a fresh installation. Skip the entire guide or individual customization/calendar steps; no account is required. Updates do not reopen it. Run it again under **Settings > About > Help > Setup guide**.
 
 **Switching from beta.1 or an older release?** Beta.2 starts the independent app identity, `com.walleye001.flipcal2`, and installs separately from the original `com.evdeman.flip2calendar`. Export important device events from the old app, import them into the new app, reconnect accounts/feeds, and restore your preferences. Keep the old app until you verify the transfer. If Google sign-in offers an app chooser, select the new installation.
 
@@ -76,7 +76,7 @@ Use one source or combine several. A Google account is not required to use the a
 | **[Device](#device-calendars)** | Create and edit events offline inside flipcal2 | No account |
 | **[iCal feed](#icalendar-feeds)** | Follow a subscribed calendar; refresh automatically or manually | A subscription URL; feeds are read-only |
 | **[Google Calendar](#google-calendar)** | Create and edit events in writable calendars | Google account, OAuth client, and browser for setup |
-| **[iCloud / beta](#icloud-calendar)** | View, create, and edit supported events in one selected calendar | Apple app-specific password and calendar permission |
+| **[iCloud / experimental](#icloud-calendar)** | View, create, and edit supported events in one selected calendar | Apple app-specific password and calendar permission |
 
 **Looking for another provider?** If it offers an iCal/ICS subscription URL, use the [iCal feed setup](#icalendar-feeds). This can cover shared, work, school, and other calendars, depending on the provider and your account's sharing permissions; it is **read-only**, not a native account connection. Look for **Subscribe**, **iCal**, **ICS**, or **webcal** in the provider's calendar settings. Keep private subscription links private.
 
@@ -134,7 +134,7 @@ Routine synchronization uses the Calendar API without requiring Google Play Serv
 <a id="icloud-calendar"></a>
 
 <details>
-<summary>Connect iCloud Calendar / experimental beta</summary>
+<summary>Connect iCloud Calendar / experimental</summary>
 
 1. Generate an [Apple app-specific password](https://support.apple.com/en-us/102654), not your normal Apple Account password.
 2. Open **Settings > Accounts > iCloud**, enter your account email and app-specific password, and connect.
@@ -193,7 +193,7 @@ Source visibility is separate from sync: hiding Google, iCal, or iCloud events d
 
 Choose **+New**, select a writable calendar, enter the details, and save. Supported events can include a location, description, a reusable text or emoji tag, and reminders. The selected tag prefixes the event title in flipcal2; existing text tags now display as text. Device calendars also support weekly, monthly, or yearly recurrence and individual-occurrence edits.
 
-In the beta, start and end dates are separate. For an all-day event, the end date is the **last included day**; for an overnight event, select a later end date.
+Start and end dates are separate. For an all-day event, the end date is the **last included day**; for an overnight event, select a later end date.
 
 In either time picker, focus the minutes:
 
@@ -207,7 +207,7 @@ Press OK to accept. **Seconds** expands optional precision controls; hiding them
 
 ## Stay up to date
 
-**Settings > Calendars > Auto-sync** schedules enabled iCal feeds, Google calendars, and the beta's selected iCloud calendar. Manual refresh is available from the date navigator or **Manage feeds > Sync**.
+**Settings > Calendars > Auto-sync** schedules enabled iCal feeds, Google calendars, and the selected iCloud calendar. Manual refresh is available from the date navigator or **Manage feeds > Sync**.
 
 Saved events remain available when a refresh fails. Successful manual refreshes show brief **Feeds refreshed** feedback; incomplete refreshes are reported rather than presented as success.
 
@@ -230,12 +230,13 @@ The **Feed alerts** control appears only when at least one iCal feed is configur
 For app updates, open **Settings > Updates > Check for updates**. Hold the control to check betas. **Installed changelog** and **Update changelog** open release notes.
 
 Android requires confirmation to install updates. An APK replaced under an unchanged tag is not detected as a new version. Older v1.5-beta installations need a manual update first.
+Promoting beta.4 does not change its version or APK, so installations already on beta.4 will not receive another update.
 
 </details>
 
 ## Move plans between phones and calendars
 
-Export an event, import an `.ics` file, or send a calendar to another device with **LocalSend built in**. In v2.1 beta, an event's **Share** menu can also copy it to an available calendar of a different type.
+Export an event, import an `.ics` file, or send a calendar to another device with **LocalSend built in**. An event's **Share** menu can also copy it to an available calendar of a different type.
 
 **Copy first. Verify the destination. Then decide whether to keep or delete the original.**
 
@@ -244,7 +245,7 @@ Export an event, import an `.ics` file, or send a calendar to another device wit
 <details>
 <summary>Copy events, import/export files, and use LocalSend</summary>
 
-### Copy an event to another calendar type / beta
+### Copy an event to another calendar type
 
 Open an event and choose **Share > Copy / convert to Device, Google, or iCloud**. Only different types with an available writable destination are offered; iCal feeds cannot receive events.
 
@@ -287,7 +288,7 @@ Refreshing the iCal subscription will show the provider's event only if that fee
 
 ## Before you rely on it
 
-The beta adds useful cloud features, but it is not a replacement for a backup of important events. Calendar permissions, provider support, and Android's background restrictions still apply.
+The app is not a replacement for a backup of important events. iCloud remains experimental; calendar permissions, provider support, and Android's background restrictions still apply.
 
 <details>
 <summary>Known limits and troubleshooting</summary>
@@ -307,7 +308,7 @@ When reporting a problem, share the sanitized status and steps to reproduce, not
 
 ## Privacy
 
-There is no developer-operated account relay or credential-upload service. Provider authentication uses HTTPS. iCloud credentials and, starting in beta.3, Google OAuth credentials/tokens are encrypted locally with device-generated Android Keystore keys. The beta excludes account preferences and private files from Android backup and device transfer.
+There is no developer-operated account relay or credential-upload service. Provider authentication uses HTTPS. iCloud credentials and, starting in beta.3, Google OAuth credentials/tokens are encrypted locally with device-generated Android Keystore keys. The app excludes account preferences and private files from Android backup and device transfer.
 
 <details>
 <summary>Credential storage and security boundaries</summary>
@@ -318,7 +319,7 @@ There is no developer-operated account relay or credential-upload service. Provi
 - Feed URLs, cached events, and local event databases remain app-private, not app-level encrypted. Backup exclusions do not erase older backups or original credentials files saved elsewhere.
 - Local device-event database backup remains available. After a restore, reconnect accounts, re-add feeds, and configure preferences.
 - Apple/Google must receive authentication credentials or tokens over HTTPS. This is different from publishing them in GitHub or an APK.
-- Rooted, compromised, or unlocked phones can weaken Android's protections. This beta is not security-certified.
+- Rooted, compromised, or unlocked phones can weaken Android's protections. This release is not security-certified.
 - Use an Apple app-specific password; disconnect/revoke provider access when appropriate.
 - Prefer HTTPS feeds. HTTP feeds are not encrypted in transit. CalDAV redirects are restricted to allowed iCloud hosts.
 - Exports intentionally contain event data. Send only to trusted recipients and review sharing destinations.
@@ -368,11 +369,11 @@ Kotlin sources live under [`app/src/main/java/com/walleye001/flipcal2/`](app/src
 | Background and reminders | `CalendarSyncFeedback.kt`, `IcsFeedRefreshService.kt`, `BootReceiver.kt`, `ICloudReminders.kt`, `LocalReminders.kt`, `ReminderReceiver.kt` | Scheduled refresh and notifications |
 | Resources and verification | [`app/src/main/res/`](app/src/main/res/), [`app/src/test/`](app/src/test/), [`app/src/androidTest/`](app/src/androidTest/) | Small-screen layouts, themes, synthetic tests, Android checks |
 
-### Beta release and preview rendering
+### Release build and preview rendering
 
 Public builds embed no Google OAuth client values. Never commit credentials, account exports, private calendar URLs, or signing keys.
 
-The published beta is non-debuggable and retains the existing locally held signing certificate. Maintainers can opt into that configuration with:
+The published beta.4 APK is non-debuggable and retains the existing locally held signing certificate. Maintainers can opt into that configuration with:
 
 ```powershell
 .\gradlew.bat :app:assembleRelease -PsignBetaWithExistingKey
