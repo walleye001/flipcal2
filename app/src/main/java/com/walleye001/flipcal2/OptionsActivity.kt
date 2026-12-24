@@ -343,6 +343,16 @@ class OptionsActivity : AppCompatActivity() {
             .putExtra(CalendarSettings.KEY_THEME, CalendarSettings.themeIndex(this) != initialTheme))
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateFeedAlertsVisibility()
+    }
+
+    private fun updateFeedAlertsVisibility() {
+        findViewById<View>(R.id.btnFeedAlerts).visibility =
+            if (IcsFeedRepository(this).feeds().isEmpty()) View.GONE else View.VISIBLE
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("settingsPage", currentPage)
         outState.putInt("initialTheme", initialTheme)
@@ -356,6 +366,7 @@ class OptionsActivity : AppCompatActivity() {
     }
 
     private fun showPage(id: Int, title: String) {
+        if (id == R.id.settingsNotifications) updateFeedAlertsVisibility()
         currentPage = id
         listOf(R.id.settingsHome, R.id.settingsView, R.id.settingsPreferences, R.id.settingsAgenda, R.id.settingsGoogleView, R.id.settingsIcalView, R.id.settingsICloudView, R.id.settingsDeviceView,
             R.id.settingsFeeds, R.id.settingsNotifications, R.id.settingsAccounts, R.id.settingsConnections, R.id.settingsUpdates,

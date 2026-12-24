@@ -227,6 +227,8 @@ class OptionsScreenTest {
 
     @Test
     fun newMenuRowsFitSmallScreen() {
+        IcsFeedRepository(RuntimeEnvironment.getApplication()).save(
+            listOf(IcsFeed("feed", "Calendar", "https://example.com")))
         val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
         val activity = controller.get()
         val root = activity.findViewById<View>(android.R.id.content)
@@ -252,6 +254,38 @@ class OptionsScreenTest {
         activity.onBackPressedDispatcher.onBackPressed()
         activity.findViewById<Button>(R.id.btnImportExportSettings).performClick()
         checkRows(R.id.btnImportFile, R.id.btnReceiveLocalSend, R.id.btnWriteIcal)
+        controller.pause().stop().destroy()
+    }
+
+    @Test
+    fun feedAlertsAppearOnlyWhenFeedsExistAndUpdateAfterReturning() {
+        val context = RuntimeEnvironment.getApplication()
+        val repository = IcsFeedRepository(context)
+        repository.save(emptyList())
+        val controller = Robolectric.buildActivity(OptionsActivity::class.java).setup()
+        val activity = controller.get()
+        activity.findViewById<Button>(R.id.btnFeedSettings).performClick()
+        activity.findViewById<Button>(R.id.btnNotificationSettings).performClick()
+        val feedAlerts = activity.findViewById<Button>(R.id.btnFeedAlerts)
+        assertEquals(View.GONE, feedAlerts.visibility)
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.switchICloudAlerts).visibility)
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.btnSystemNotifications).visibility)
+
+        controller.pause().stop()
+        repository.save(listOf(IcsFeed("feed", "Calendar", "https://example.com", enabled = false)))
+        controller.start().resume().visible()
+        assertEquals(View.VISIBLE, feedAlerts.visibility)
+        feedAlerts.performClick()
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog() as AlertDialog
+        assertEquals("Calendar", dialog.listView.getItemAtPosition(0))
+        dialog.dismiss()
+
+        repository.save(emptyList())
+        activity.onBackPressedDispatcher.onBackPressed()
+        activity.findViewById<Button>(R.id.btnNotificationSettings).performClick()
+        assertEquals(View.GONE, feedAlerts.visibility)
+        controller.recreate()
+        assertEquals(View.GONE, controller.get().findViewById<View>(R.id.btnFeedAlerts).visibility)
         controller.pause().stop().destroy()
     }
 

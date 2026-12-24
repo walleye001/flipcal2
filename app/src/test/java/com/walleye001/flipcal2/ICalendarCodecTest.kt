@@ -36,6 +36,19 @@ class ICalendarCodecTest {
     ).joinToString("\r\n")
 
     @Test
+    fun updatesLegacyTextTagSummaryWithoutDuplicatingItsPrefix() {
+        val event = localEvent().copy(allDay = true, recurrence = "", tag = "Work")
+        val created = ICalendarCodec.create(event, "tagged", ZoneId.of("UTC"))
+        val legacy = created.replace("SUMMARY:Work ", "SUMMARY:💼 ")
+        val original = ICalendarCodec.readEditable(legacy, "event-id", "icloud-id")
+        assertEquals(event.title, original.event.title)
+        val updated = ICalendarCodec.update(legacy, original, original.event.copy(title = "Revised"))
+        val reread = ICalendarCodec.readEditable(updated, "event-id", "icloud-id")
+        assertEquals("Revised", reread.event.title)
+        assertEquals("Work Revised", EmojiTags.title(reread.event.title, reread.event.tag))
+    }
+
+    @Test
     fun editsMasterTextWithoutDiscardingUnrelatedData() {
         val result = ICalendarCodec.updateMasterText(data, "test-uid",
             ICalendarTextChanges(summary = "Coffee, tea; cake", location = "Room 1", description = "Line 1\nLine 2"))

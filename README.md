@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/walleye001/flipcal2/releases/latest"><strong>Download stable</strong></a>
   &nbsp;&middot;&nbsp;
-  <a href="https://github.com/walleye001/flipcal2/releases/tag/v2.1.0-beta.3"><strong>Try v2.1 beta</strong></a>
+  <a href="https://github.com/walleye001/flipcal2/releases/tag/v2.1.0-beta.4"><strong>Try v2.1 beta</strong></a>
   &nbsp;&middot;&nbsp;
   <a href="#calendar-sources">Find your calendar</a>
   &nbsp;&middot;&nbsp;
@@ -60,7 +60,7 @@ Later releases with the same app identity can update in place. **Export importan
 With USB debugging enabled, you can install using ADB:
 
 ```powershell
-adb install -r flipcal2-v2.1.0-beta.3.apk
+adb install -r flipcal2-v2.1.0-beta.4.apk
 ```
 
 Use your downloaded APK's actual filename. An APK with a different signing certificate cannot update the existing app; do not uninstall to work around this without exporting local events first.
@@ -191,7 +191,7 @@ Source visibility is separate from sync: hiding Google, iCal, or iCloud events d
 
 ### Make an event
 
-Choose **+New**, select a writable calendar, enter the details, and save. Supported events can include a location, description, emoji tag, and reminders. Device calendars also support weekly, monthly, or yearly recurrence and individual-occurrence edits.
+Choose **+New**, select a writable calendar, enter the details, and save. Supported events can include a location, description, a reusable text or emoji tag, and reminders. The selected tag prefixes the event title in flipcal2; existing text tags now display as text. Device calendars also support weekly, monthly, or yearly recurrence and individual-occurrence edits.
 
 In the beta, start and end dates are separate. For an all-day event, the end date is the **last included day**; for an overnight event, select a later end date.
 
@@ -212,6 +212,7 @@ Press OK to accept. **Seconds** expands optional precision controls; hiding them
 Saved events remain available when a refresh fails. Successful manual refreshes show brief **Feeds refreshed** feedback; incomplete refreshes are reported rather than presented as success.
 
 Set alerts under **Settings > Calendars > Notifications**. Android permissions and battery management can affect when sync and reminders run.
+The **Feed alerts** control appears only when at least one iCal feed is configured.
 
 <details>
 <summary>Background sync, reminders, and app updates</summary>

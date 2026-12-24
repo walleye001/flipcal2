@@ -196,7 +196,7 @@ internal object ICalendarCodec {
             if (savedTitle.isNotEmpty()) {
                 val summary = event.propertyList.all.singleOrNull { it.name == Property.SUMMARY }?.value
                 require(old.tag.isNotEmpty() && savedTitle.single().value == old.title &&
-                    EmojiTags.title(old.title, old.tag) == summary) {
+                    summary != null && EmojiTags.matchesTitle(old.title, old.tag, summary)) {
                     "Calendar event title metadata cannot be edited safely"
                 }
                 changeText(event, Property.SUMMARY, EmojiTags.title(changed.title, old.tag), ::Summary)

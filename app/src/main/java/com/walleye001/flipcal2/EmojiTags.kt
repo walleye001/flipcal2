@@ -14,12 +14,18 @@ internal object EmojiTags {
         "🛒 Shopping" to "🛒"
     )
 
-    fun display(tag: String): String = when {
-        tag.isEmpty() -> ""
-        tag.equals("Home", ignoreCase = true) -> "🏠"
-        tag.equals("Work", ignoreCase = true) -> "💼"
-        isEmojiOnly(tag) -> tag
-        else -> "🏷️"
+    fun title(title: String, tag: String): String = if (tag.isEmpty()) title else "$tag $title"
+
+    fun matchesTitle(title: String, tag: String, summary: String): Boolean {
+        val legacy = when {
+            tag.isEmpty() -> ""
+            tag.equals("Home", ignoreCase = true) -> "🏠"
+            tag.equals("Work", ignoreCase = true) -> "💼"
+            isEmojiOnly(tag) -> tag
+            else -> "🏷️"
+        }
+        val legacyTitle = if (legacy.isEmpty()) title else "$legacy $title"
+        return summary == title(title, tag) || summary == legacyTitle
     }
 
     fun isEmojiOnly(value: String): Boolean {
@@ -38,6 +44,4 @@ internal object EmojiTags {
         }
         return hasEmoji
     }
-
-    fun title(title: String, tag: String): String = display(tag).let { if (it.isEmpty()) title else "$it $title" }
 }

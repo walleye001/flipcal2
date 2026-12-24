@@ -21,6 +21,20 @@ class IcsImportTest {
     }
 
     @Test
+    fun textTagsRoundTripAndLegacySummariesDoNotDuplicatePrefixes() {
+        for ((tag, legacyPrefix) in listOf("Work" to "💼", "Project" to "🏷️")) {
+            val event = source.copy(tag = tag)
+            val file = IcsExport.local("Device", listOf(event))
+            val imported = IcsParser.importEvents(file, "local:target").single()
+            assertEquals(event.copy(id = imported.id, calendarId = "local:target"), imported)
+            val legacyFile = file.replace("SUMMARY:$tag ", "SUMMARY:$legacyPrefix ")
+            val legacy = IcsParser.importEvents(legacyFile, "local:target").single()
+            assertEquals("Meeting, work", legacy.title)
+            assertEquals("$tag Meeting, work", EmojiTags.title(legacy.title, legacy.tag))
+        }
+    }
+
+    @Test
     fun unsupportedRecurrenceIsRejectedAndMultiDayEventsPreserveEndDates() {
         val file = IcsExport.local("Device", listOf(source))
         assertThrows(IllegalArgumentException::class.java) {

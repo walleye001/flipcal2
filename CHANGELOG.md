@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0-beta.4 - 2026-12-23
+
+- Add reusable text tags alongside emoji tags; select either to prefix event titles.
+- Display existing text tags as text, while preserving compatibility with older exported event titles.
+- Hide Feed alerts in notification settings when no iCal feeds are configured.
+- Validation: 261 unit tests passed; four optional previews were skipped. Signed release build and release vital lint passed. No on-device upgrade was tested.
+
 ## 2.1.0-beta.3 - 2026-12-20
 
 ### Customization and first launch

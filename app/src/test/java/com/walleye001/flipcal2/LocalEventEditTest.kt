@@ -29,6 +29,47 @@ import java.time.LocalDate
 @Config(sdk = [29], manifest = Config.NONE)
 class LocalEventEditTest {
     @Test
+    fun customTextTagsAreSavedAndReusableAlongsideEmojiTags() {
+        val context = RuntimeEnvironment.getApplication()
+        val intent = Intent(context, EventEditActivity::class.java)
+            .putExtra(EventEditActivity.EXTRA_IS_NEW, true)
+            .putExtra(EventEditActivity.EXTRA_DATE, "2030-01-02")
+        val first = Robolectric.buildActivity(EventEditActivity::class.java, intent).setup()
+        val activity = first.get()
+        val spinner = activity.findViewById<Spinner>(R.id.spinnerTag)
+        spinner.setSelection(spinner.count - 1)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val custom = activity.findViewById<EditText>(R.id.etCustomTag)
+        assertEquals(View.VISIBLE, custom.visibility)
+        activity.findViewById<EditText>(R.id.etTitle).setText("Meeting")
+        activity.findViewById<Switch>(R.id.switchAllDay).isChecked = true
+        custom.setText("   ")
+        activity.findViewById<Button>(R.id.btnSave).performClick()
+        assertEquals(0, LocalCalendarStore.get(context).events().size)
+        assertEquals("Enter a tag", custom.error.toString())
+        custom.setText(" Work ")
+        activity.findViewById<Button>(R.id.btnSave).performClick()
+        val saved = LocalCalendarStore.get(context).events().single()
+        assertEquals("Work", saved.tag)
+        assertEquals("Work Meeting", EmojiTags.title(saved.title, saved.tag))
+        first.pause().stop().destroy()
+
+        val second = Robolectric.buildActivity(EventEditActivity::class.java, intent).setup()
+        val next = second.get()
+        val choices = next.findViewById<Spinner>(R.id.spinnerTag)
+        val labels = (0 until choices.count).map { choices.getItemAtPosition(it).toString() }
+        assertTrue(labels.contains("💼 Work"))
+        val textIndex = labels.indexOf("Work Custom")
+        assertTrue(textIndex >= 0)
+        choices.setSelection(textIndex)
+        next.findViewById<EditText>(R.id.etTitle).setText("Call")
+        next.findViewById<Switch>(R.id.switchAllDay).isChecked = true
+        next.findViewById<Button>(R.id.btnSave).performClick()
+        assertEquals(setOf("Work"), LocalCalendarStore.get(context).events().map { it.tag }.toSet())
+        second.pause().stop().destroy()
+    }
+
+    @Test
     fun editingMultiDayDeviceEventPreservesEndDateAndSeconds() {
         val context = RuntimeEnvironment.getApplication()
         val event = LocalEvent("multi", LocalCalendarStore.DEFAULT_ID, "Multi-day", LocalDate.of(2030, 1, 1),

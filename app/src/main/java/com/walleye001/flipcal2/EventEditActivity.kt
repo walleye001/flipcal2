@@ -472,17 +472,10 @@ class EventEditActivity : AppCompatActivity() {
     private fun setupTags(current: String) {
         val saved = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
             .getStringSet(CUSTOM_TAGS, emptySet())?.sorted() ?: emptyList()
-        val normalized = when {
-            current.equals("Home", ignoreCase = true) -> "🏠"
-            current.equals("Work", ignoreCase = true) -> "💼"
-            else -> current
-        }
         val known = EmojiTags.presets.map { it.second }.toSet()
-        val custom = (saved.filter(EmojiTags::isEmojiOnly) + listOf(normalized).filter(EmojiTags::isEmojiOnly))
-            .distinct().filter { it !in known }.map { "$it Custom" to it }
-        val legacy = if (normalized.isNotEmpty() && !EmojiTags.isEmojiOnly(normalized))
-            listOf("🏷️ Existing tag" to normalized) else emptyList()
-        tagChoices = EmojiTags.presets + custom + legacy + listOf("Add emoji..." to "")
+        val custom = (saved + current).distinct().filter { it.isNotEmpty() && it !in known }
+            .map { "$it Custom" to it }
+        tagChoices = EmojiTags.presets + custom + listOf("Add tag..." to "")
         spinnerTag.adapter = ArrayAdapter(this, R.layout.spinner_item, tagChoices.map { it.first }).apply {
             setDropDownViewResource(R.layout.spinner_item)
         }
@@ -492,8 +485,15 @@ class EventEditActivity : AppCompatActivity() {
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>) = Unit
         }
-        val index = tagChoices.indexOfFirst { it.second == normalized }
+        val index = tagChoices.indexOfFirst { it.second == current }
         spinnerTag.setSelection(if (index >= 0) index else 0)
+    }
+
+    private fun saveCustomTag(tag: String) {
+        if (tag.isEmpty() || EmojiTags.presets.any { it.second == tag }) return
+        val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getStringSet(CUSTOM_TAGS, emptySet())?.toSet() ?: emptySet()
+        prefs.edit().putStringSet(CUSTOM_TAGS, saved + tag).apply()
     }
 
     private fun selectedReminderMinutes(): List<Int> {
@@ -746,9 +746,8 @@ class EventEditActivity : AppCompatActivity() {
             tagChoices.lastIndex -> etCustomTag.text.toString().trim()
             else -> tagChoices[spinnerTag.selectedItemPosition].second
         }
-        if (spinnerTag.selectedItemPosition == tagChoices.lastIndex &&
-            !EmojiTags.isEmojiOnly(selectedTag)) {
-            etCustomTag.error = "Enter emoji only"
+        if (spinnerTag.selectedItemPosition == tagChoices.lastIndex && selectedTag.isEmpty()) {
+            etCustomTag.error = "Enter a tag"
             etCustomTag.requestFocus()
             return
         }
@@ -770,7 +769,6 @@ class EventEditActivity : AppCompatActivity() {
             Toast.makeText(this, "Original calendar is not available", Toast.LENGTH_LONG).show()
             return
         }
-        val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
         val timing = timingEvent(selectedCalendar.first, titleText, selectedTag) ?: return
         val applyToAll = !isNew && isRecurring && cbApplyToAll.isChecked
         if (selectedCalendar.first.startsWith(LocalCalendarStore.PREFIX)) {
@@ -844,10 +842,7 @@ class EventEditActivity : AppCompatActivity() {
                     GoogleCalendarRepository(this@EventEditActivity).request(urlStr, eventJson,
                         if (isNew) "POST" else "PATCH")
                 }
-                if (EmojiTags.isEmojiOnly(selectedTag) && EmojiTags.presets.none { it.second == selectedTag }) {
-                    val saved = prefs.getStringSet(CUSTOM_TAGS, emptySet())?.toSet() ?: emptySet()
-                    prefs.edit().putStringSet(CUSTOM_TAGS, saved + selectedTag).apply()
-                }
+                saveCustomTag(selectedTag)
                 Toast.makeText(this@EventEditActivity,
                     if (isNew) "Event created!" else "Event updated!",
                     Toast.LENGTH_SHORT).show()
@@ -898,6 +893,7 @@ class EventEditActivity : AppCompatActivity() {
                     val account = ICloudAccount.get(this@EventEditActivity)
                     if (original == null) account.createEvent(event) else account.saveEdit(original, event)
                 }
+                saveCustomTag(event.tag)
                 Toast.makeText(this@EventEditActivity, "iCloud change queued for sync", Toast.LENGTH_LONG).show()
                 setResult(RESULT_OK)
                 finish()
@@ -940,11 +936,7 @@ class EventEditActivity : AppCompatActivity() {
             val shift = if (original != null && isRecurring && applyToAll && selectedOccurrence != null)
                 ChronoUnit.DAYS.between(selectedOccurrence, date) else 0
             LocalCalendarStore.get(this).save(event, singleOccurrence, shift)
-            if (EmojiTags.isEmojiOnly(tag) && EmojiTags.presets.none { it.second == tag }) {
-                val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
-                val saved = prefs.getStringSet(CUSTOM_TAGS, emptySet())?.toSet() ?: emptySet()
-                prefs.edit().putStringSet(CUSTOM_TAGS, saved + tag).apply()
-            }
+            saveCustomTag(tag)
             LocalReminders.enqueue(this)
             Toast.makeText(this, if (isNew) "Event created!" else "Event updated!", Toast.LENGTH_SHORT).show()
             setResult(RESULT_OK)

@@ -47,7 +47,7 @@
             android:id="@+id/etCustomTag"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Enter emoji"
+            android:hint="Enter text or emoji"
             android:inputType="text"
             android:maxLength="64"
             android:textColor="?attr/calendarTextPrimary"

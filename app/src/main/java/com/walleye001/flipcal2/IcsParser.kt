@@ -156,7 +156,7 @@ object IcsParser {
                 val summary = unescapeText(prop("SUMMARY")?.value ?: "(No title)")
                 val tag = unescapeText(prop("CATEGORIES")?.value ?: "")
                 val originalTitle = prop("X-FLIPCAL2-TITLE")?.value?.let(::unescapeText)
-                    ?.takeIf { tag.isNotEmpty() && EmojiTags.title(it, tag) == summary }
+                    ?.takeIf { tag.isNotEmpty() && EmojiTags.matchesTitle(it, tag, summary) }
                 LocalEvent(java.util.UUID.randomUUID().toString(), calendarId,
                     originalTitle ?: summary,
                     startLocal.toLocalDate(),

@@ -129,7 +129,8 @@
         <LinearLayout android:id="@+id/settingsNotifications" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
             <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnFeedAlerts" style="@style/CalendarMenuRow"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Feed alerts  ›" />
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Feed alerts  ›"
+                android:visibility="gone" />
             <Switch android:id="@+id/switchICloudAlerts" android:layout_width="match_parent"
                 android:layout_height="48dp" android:text="iCloud alerts" android:textColor="?attr/calendarTextPrimary" android:textSize="16sp" />
             <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnSystemNotifications" style="@style/CalendarMenuRow"
