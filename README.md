@@ -34,7 +34,7 @@
 
 **Compatibility:** Android 10 or later. TCL FLIP 2 users need a compatible AOSP setup. **Not for KaiOS.**
 
-**Current release:** The v2.1.0-beta.4 build is promoted as the latest release. Its tag, APK filename, and in-app version still say beta.4; the APK is unchanged. iCloud remains experimental: keep another copy of important calendars and verify remote changes. [v2.0.0](https://github.com/walleye001/flipcal2/releases/tag/v2.0.0) remains available.
+**Current release:** v2.1.0 adds iCloud, cross-calendar event copying, expanded event timing, and reusable text tags. iCloud remains experimental: keep another copy of important calendars and verify remote changes. [v2.0.0](https://github.com/walleye001/flipcal2/releases/tag/v2.0.0) remains available.
 
 ## Getting started
 
@@ -60,7 +60,7 @@ Later releases with the same app identity can update in place. **Export importan
 With USB debugging enabled, you can install using ADB:
 
 ```powershell
-adb install -r flipcal2-v2.1.0-beta.4.apk
+adb install -r flipcal2-v2.1.0.apk
 ```
 
 Use your downloaded APK's actual filename. An APK with a different signing certificate cannot update the existing app; do not uninstall to work around this without exporting local events first.
@@ -230,7 +230,7 @@ The **Feed alerts** control appears only when at least one iCal feed is configur
 For app updates, open **Settings > Updates > Check for updates**. Hold the control to check betas. **Installed changelog** and **Update changelog** open release notes.
 
 Android requires confirmation to install updates. An APK replaced under an unchanged tag is not detected as a new version. Older v1.5-beta installations need a manual update first.
-Promoting beta.4 does not change its version or APK, so installations already on beta.4 will not receive another update.
+The v2.1.0 release has a newer version than beta.4, so eligible beta.4 installations can update to it.
 
 </details>
 
@@ -373,7 +373,7 @@ Kotlin sources live under [`app/src/main/java/com/walleye001/flipcal2/`](app/src
 
 Public builds embed no Google OAuth client values. Never commit credentials, account exports, private calendar URLs, or signing keys.
 
-The published beta.4 APK is non-debuggable and retains the existing locally held signing certificate. Maintainers can opt into that configuration with:
+The published v2.1.0 APK is non-debuggable and retains the existing locally held signing certificate. Maintainers can opt into that configuration with:
 
 ```powershell
 .\gradlew.bat :app:assembleRelease -PsignBetaWithExistingKey

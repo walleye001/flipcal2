@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0 - 2026-12-23
+
+- Release the v2.1 changes with a non-beta app version and a higher Android version code.
+- Add experimental iCloud support, cross-calendar copying, expanded event timing, setup and view preferences, and encrypted Google credentials.
+- Add reusable text or emoji event tags and hide Feed alerts when no iCal feeds are configured.
+- iCloud remains experimental; keep another copy of important calendars and verify remote changes.
+- Validation: 261 unit tests passed; four optional previews were skipped. Signed release build and release vital lint passed. No on-device upgrade was tested.
+
 ## 2.1.0-beta.4 - 2026-12-23
 
 - Add reusable text tags alongside emoji tags; select either to prefix event titles.
